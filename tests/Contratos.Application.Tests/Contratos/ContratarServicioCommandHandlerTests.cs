@@ -17,7 +17,11 @@ public class ContratarServicioCommandHandlerTests
         FakeServicioCatalogoRepository Catalogo,
         FakeContratoRepository Contratos,
         FakeFacturaRepository Facturas,
-        FakeUnitOfWork UnitOfWork);
+        FakeUnitOfWork UnitOfWork,
+        RelojFijo Reloj);
+
+    // 2026-03-10 en La Paz (RelojFijo.MediodiaLaPaz).
+    private static readonly DateOnly Hoy = new(2026, 3, 10);
 
     private static Escenario CrearEscenario(decimal porcentajeImpuesto = 13m)
     {
@@ -27,11 +31,12 @@ public class ContratarServicioCommandHandlerTests
         var facturas = new FakeFacturaRepository();
         var unitOfWork = new FakeUnitOfWork();
         var opciones = new FacturacionOptions { PorcentajeImpuesto = porcentajeImpuesto };
+        var reloj = new RelojFijo();
 
         var handler = new ContratarServicioCommandHandler(
-            pacientes, catalogo, contratos, facturas, opciones, unitOfWork);
+            pacientes, catalogo, contratos, facturas, opciones, unitOfWork, reloj);
 
-        return new Escenario(handler, pacientes, catalogo, contratos, facturas, unitOfWork);
+        return new Escenario(handler, pacientes, catalogo, contratos, facturas, unitOfWork, reloj);
     }
 
     private static ServicioCatalogo CrearServicioActivo(
@@ -118,7 +123,7 @@ public class ContratarServicioCommandHandlerTests
     {
         var e = CrearEscenario();
         var pacienteId = Guid.NewGuid();
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = Hoy;
         e.Pacientes.Agregar(CrearPaciente(pacienteId, tienePlanActivo: true, planFechaInicio: hoy, planDuracionDias: 20));
         e.Catalogo.Agregar(CrearServicioActivo(TipoServicio.CATERING));
         var command = new ContratarServicioCommand(pacienteId, TipoServicio.CATERING, null);
@@ -134,17 +139,11 @@ public class ContratarServicioCommandHandlerTests
     {
         var e = CrearEscenario();
         var pacienteId = Guid.NewGuid();
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = Hoy;
 
         // Catering vigente que cubre "hoy" y por tanto también la fecha de inicio
         // del nuevo plan replicado: no está vencido, así que C12 no lo cierra antes.
-        var servicioExistente = ServicioCatalogo.Crear(TipoServicio.CATERING, "Catering", Money.Crear(500m, "BOB"));
-        var contratoExistente = Contrato.Contratar(
-            ContratoId.New(),
-            PacienteId.From(pacienteId),
-            servicioExistente.ObtenerServicioParaContrato(),
-            Vigencia.Desde(hoy, 30),
-            FacturaId.New());
+        var contratoExistente = ContratosDePrueba.CateringActivo(pacienteId, hoy, 30);
         e.Contratos.Agregar(contratoExistente);
 
         e.Pacientes.Agregar(CrearPaciente(pacienteId, tienePlanActivo: true, planFechaInicio: hoy, planDuracionDias: 15));
@@ -162,18 +161,12 @@ public class ContratarServicioCommandHandlerTests
     {
         var e = CrearEscenario();
         var pacienteId = Guid.NewGuid();
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = Hoy;
         var inicioAnterior = hoy.AddDays(-10); // no coincide con la fecha de inicio del nuevo plan
 
         // Catering anterior: [hoy-10, hoy+19]. Nuevo plan: empieza "hoy", que cae
         // dentro de esa vigencia aunque las dos fechas de inicio sean distintas.
-        var servicioExistente = ServicioCatalogo.Crear(TipoServicio.CATERING, "Catering", Money.Crear(500m, "BOB"));
-        var contratoExistente = Contrato.Contratar(
-            ContratoId.New(),
-            PacienteId.From(pacienteId),
-            servicioExistente.ObtenerServicioParaContrato(),
-            Vigencia.Desde(inicioAnterior, 30),
-            FacturaId.New());
+        var contratoExistente = ContratosDePrueba.CateringActivo(pacienteId, inicioAnterior, 30);
         e.Contratos.Agregar(contratoExistente);
 
         e.Pacientes.Agregar(CrearPaciente(pacienteId, tienePlanActivo: true, planFechaInicio: hoy, planDuracionDias: 15));
@@ -192,16 +185,10 @@ public class ContratarServicioCommandHandlerTests
     {
         var e = CrearEscenario();
         var pacienteId = Guid.NewGuid();
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = Hoy;
         var inicioAnterior = hoy.AddDays(-40);
 
-        var servicioExistente = ServicioCatalogo.Crear(TipoServicio.CATERING, "Catering", Money.Crear(500m, "BOB"));
-        var contratoAnterior = Contrato.Contratar(
-            ContratoId.New(),
-            PacienteId.From(pacienteId),
-            servicioExistente.ObtenerServicioParaContrato(),
-            Vigencia.Desde(inicioAnterior, 15), // vencido: terminó hace 25 días
-            FacturaId.New());
+        var contratoAnterior = ContratosDePrueba.CateringActivo(pacienteId, inicioAnterior, 15);
         e.Contratos.Agregar(contratoAnterior);
 
         e.Pacientes.Agregar(CrearPaciente(pacienteId, tienePlanActivo: true, planFechaInicio: hoy, planDuracionDias: 15));
@@ -213,7 +200,7 @@ public class ContratarServicioCommandHandlerTests
         Assert.Equal(EstadoContrato.COMPLETADO, contratoAnterior.Estado);
         Assert.Equal(2, e.Contratos.Contratos.Count);
         var nuevo = Assert.Single(e.Contratos.Contratos, c => c.Id == resultado.ContratoId);
-        Assert.Equal(EstadoContrato.ACTIVO, nuevo.Estado);
+        Assert.Equal(EstadoContrato.PENDIENTE_CONFIRMACION, nuevo.Estado);
     }
 
     [Fact]
@@ -291,7 +278,7 @@ public class ContratarServicioCommandHandlerTests
         Assert.Single(e.Facturas.Facturas);
         var contrato = e.Contratos.Contratos.Single();
         var factura = e.Facturas.Facturas.Single();
-        Assert.Equal(contrato.FacturaId.Value, factura.Id);
+        Assert.Equal(contrato.FacturaId!.Value, factura.Id);
         Assert.Equal(resultado.ContratoId, contrato.Id);
         Assert.Equal(resultado.FacturaId, factura.Id);
     }
@@ -311,5 +298,76 @@ public class ContratarServicioCommandHandlerTests
         Assert.Equal(100m, factura.Subtotal.Monto);
         Assert.Equal(21m, factura.Impuesto.Monto);
         Assert.Equal(121m, factura.Total.Monto);
+    }
+
+    // S22: el catering nace pendiente y sin factura; se factura al confirmarse.
+    [Fact]
+    public async Task Handle_Catering_NacePendienteYNoEmiteFactura()
+    {
+        var e = CrearEscenario();
+        var pacienteId = Guid.NewGuid();
+        e.Pacientes.Agregar(CrearPaciente(pacienteId, tienePlanActivo: true, planFechaInicio: Hoy.AddDays(2), planDuracionDias: 15));
+        e.Catalogo.Agregar(CrearServicioActivo(TipoServicio.CATERING));
+        var command = new ContratarServicioCommand(pacienteId, TipoServicio.CATERING, null);
+
+        var resultado = await e.Handler.Handle(command, CancellationToken.None);
+
+        var contrato = Assert.Single(e.Contratos.Contratos);
+        Assert.Equal(EstadoContrato.PENDIENTE_CONFIRMACION, contrato.Estado);
+        Assert.Null(contrato.FacturaId);
+        Assert.Null(resultado.FacturaId);
+        Assert.Empty(e.Facturas.Facturas);
+        Assert.Equal(1, e.UnitOfWork.Commits);
+    }
+
+    // S22 + C3: un catering pendiente también bloquea un segundo catering solapado.
+    [Fact]
+    public async Task Handle_SegundoCateringMientrasElPrimeroEstaPendiente_FallaConC3()
+    {
+        var e = CrearEscenario();
+        var pacienteId = Guid.NewGuid();
+        e.Contratos.Agregar(ContratosDePrueba.CateringPendiente(pacienteId, Hoy, 15));
+        e.Pacientes.Agregar(CrearPaciente(pacienteId, tienePlanActivo: true, planFechaInicio: Hoy.AddDays(3), planDuracionDias: 15));
+        e.Catalogo.Agregar(CrearServicioActivo(TipoServicio.CATERING));
+        var command = new ContratarServicioCommand(pacienteId, TipoServicio.CATERING, null);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => e.Handler.Handle(command, CancellationToken.None));
+
+        Assert.Equal("C3_CATERING_YA_ACTIVO", ex.Error.Code);
+    }
+
+    // S19: una réplica con plan activo pero sin fecha de inicio no puede producir un 500.
+    [Fact]
+    public async Task Handle_CateringConPlanActivoSinFechaDeInicio_FallaConC2()
+    {
+        var e = CrearEscenario();
+        var pacienteId = Guid.NewGuid();
+        e.Pacientes.Agregar(CrearPaciente(pacienteId, tienePlanActivo: true, planFechaInicio: null, planDuracionDias: 15));
+        e.Catalogo.Agregar(CrearServicioActivo(TipoServicio.CATERING));
+        var command = new ContratarServicioCommand(pacienteId, TipoServicio.CATERING, null);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() => e.Handler.Handle(command, CancellationToken.None));
+
+        Assert.Equal("C2_SIN_PLAN_ACTIVO", ex.Error.Code);
+    }
+
+    // S21: a las 23:30 de La Paz ya es el día siguiente en UTC; "hoy" sigue siendo el de La Paz.
+    [Fact]
+    public async Task Handle_SinFechaDeInicioALas2330EnLaPaz_UsaElDiaDeLaPazYNoElDeUtc()
+    {
+        var e = CrearEscenario();
+        e.Reloj.Ahora = new DateTimeOffset(2026, 3, 10, 23, 30, 0, TimeSpan.FromHours(-4));
+        var pacienteId = Guid.NewGuid();
+        e.Pacientes.Agregar(CrearPaciente(pacienteId));
+        e.Catalogo.Agregar(CrearServicioActivo(TipoServicio.EVALUACION));
+        var command = new ContratarServicioCommand(pacienteId, TipoServicio.EVALUACION, null);
+
+        await e.Handler.Handle(command, CancellationToken.None);
+
+        var contrato = Assert.Single(e.Contratos.Contratos);
+        var factura = Assert.Single(e.Facturas.Facturas);
+        Assert.Equal(new DateOnly(2026, 3, 10), contrato.Vigencia.FechaInicio);
+        Assert.Equal(new DateOnly(2026, 3, 10), contrato.FechaContratacion);
+        Assert.Equal(new DateOnly(2026, 3, 10), factura.Fecha);
     }
 }

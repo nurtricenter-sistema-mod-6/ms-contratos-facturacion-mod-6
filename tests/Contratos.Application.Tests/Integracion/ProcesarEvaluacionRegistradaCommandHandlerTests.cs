@@ -29,22 +29,15 @@ public class ProcesarEvaluacionRegistradaCommandHandlerTests
             catalogo.Agregar(ServicioCatalogo.Crear(TipoServicio.EVALUACION, "Evaluación corporal y consulta", Money.Crear(150m, "BOB")));
 
         var opciones = new FacturacionOptions();
-        var handler = new ProcesarEvaluacionRegistradaCommandHandler(controles, contratos, catalogo, facturas, opciones, unitOfWork);
+        var handler = new ProcesarEvaluacionRegistradaCommandHandler(controles, contratos, catalogo, facturas, opciones, unitOfWork, new RelojFijo());
 
         return new Escenario(handler, controles, contratos, catalogo, facturas, unitOfWork);
     }
 
     private static void AgregarCateringVigente(FakeContratoRepository contratos, Guid pacienteId, DateOnly fecha)
     {
-        var servicio = ServicioCatalogo.Crear(TipoServicio.CATERING, "Catering", Money.Crear(500m, "BOB"));
-        var contrato = Contrato.Contratar(
-            ContratoId.New(),
-            PacienteId.From(pacienteId),
-            servicio.ObtenerServicioParaContrato(),
-            Vigencia.Desde(fecha, 15),
-            FacturaId.New());
-
-        contratos.Agregar(contrato);
+        // S22: un catering vigente es uno ya confirmado por el calendario.
+        contratos.Agregar(ContratosDePrueba.CateringActivo(pacienteId, fecha, 15));
     }
 
     [Fact]

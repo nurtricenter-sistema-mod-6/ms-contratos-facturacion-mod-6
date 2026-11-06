@@ -24,5 +24,7 @@ public sealed class PacienteConocidoConfig : IEntityTypeConfiguration<PacienteCo
         builder.Property(p => p.TienePlanActivo).HasColumnName("tiene_plan_activo").IsRequired();
         builder.Property(p => p.PlanFechaInicio).HasColumnName("plan_fecha_inicio");
         builder.Property(p => p.PlanDuracionDias).HasColumnName("plan_duracion_dias");
+
+        Auditoria.Configurar(builder);
     }
 }

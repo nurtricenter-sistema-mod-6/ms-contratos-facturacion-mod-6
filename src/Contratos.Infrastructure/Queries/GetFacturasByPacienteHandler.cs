@@ -1,4 +1,5 @@
-﻿using Contratos.Application.Queries;
+﻿using Contratos.Application.Configuration;
+using Contratos.Application.Queries;
 using Contratos.Domain.Shared;
 using Contratos.Infrastructure.Persistence;
 using MediatR;
@@ -28,7 +29,9 @@ public sealed class GetFacturasByPacienteHandler(ContratosDbContext dbContext)
                 ImpuestoMonto = f.Impuesto.Monto,
                 TotalMonto = f.Total.Monto,
                 TotalMoneda = f.Total.Moneda,
-                f.Estado
+                f.Estado,
+                f.FechaCreacion,
+                f.FechaModificacion
             })
             .ToListAsync(cancellationToken);
 
@@ -42,7 +45,9 @@ public sealed class GetFacturasByPacienteHandler(ContratosDbContext dbContext)
                 f.ImpuestoMonto,
                 f.TotalMonto,
                 f.TotalMoneda,
-                f.Estado))
+                f.Estado,
+                ZonaNegocio.EnZona(f.FechaCreacion),
+                ZonaNegocio.EnZona(f.FechaModificacion)))
             .ToList();
     }
 }

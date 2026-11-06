@@ -28,6 +28,18 @@ namespace Contratos.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("paciente_id");
 
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_creacion")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasColumnType("text")
@@ -69,6 +81,18 @@ namespace Contratos.Infrastructure.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("activo");
 
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_creacion")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<string>("Nombre")
                         .IsRequired()
                         .HasColumnType("text")
@@ -98,11 +122,11 @@ namespace Contratos.Infrastructure.Migrations
 
                     b.Property<string>("Estado")
                         .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
                         .HasColumnName("estado");
 
-                    b.Property<Guid>("FacturaId")
+                    b.Property<Guid?>("FacturaId")
                         .HasColumnType("uuid")
                         .HasColumnName("factura_id");
 
@@ -110,9 +134,27 @@ namespace Contratos.Infrastructure.Migrations
                         .HasColumnType("date")
                         .HasColumnName("fecha_contratacion");
 
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_creacion")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<Guid>("PacienteId")
                         .HasColumnType("uuid")
                         .HasColumnName("paciente_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
 
                     b.HasKey("ContratoId");
 
@@ -122,7 +164,7 @@ namespace Contratos.Infrastructure.Migrations
 
                     b.HasIndex(new[] { "PacienteId" }, "ux_contratos_catering_activo_por_paciente")
                         .IsUnique()
-                        .HasFilter("servicio_tipo = 'CATERING' AND estado = 'ACTIVO'");
+                        .HasFilter("servicio_tipo = 'CATERING' AND estado IN ('ACTIVO', 'PENDIENTE_CONFIRMACION')");
 
                     b.ToTable("contratos", (string)null);
                 });
@@ -144,6 +186,18 @@ namespace Contratos.Infrastructure.Migrations
                     b.Property<DateOnly>("Fecha")
                         .HasColumnType("date")
                         .HasColumnName("fecha");
+
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_creacion")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<Guid>("PacienteId")
                         .HasColumnType("uuid")
@@ -180,6 +234,18 @@ namespace Contratos.Infrastructure.Migrations
                     b.Property<DateOnly>("Fecha")
                         .HasColumnType("date")
                         .HasColumnName("fecha");
+
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_creacion")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Origen")
                         .IsRequired()
@@ -220,6 +286,18 @@ namespace Contratos.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text")
                         .HasColumnName("concepto");
+
+                    b.Property<DateTimeOffset>("FechaCreacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_creacion")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTimeOffset>("FechaModificacion")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fecha_modificacion")
+                        .HasDefaultValueSql("now()");
 
                     b.Property<Guid>("factura_id")
                         .HasColumnType("uuid");

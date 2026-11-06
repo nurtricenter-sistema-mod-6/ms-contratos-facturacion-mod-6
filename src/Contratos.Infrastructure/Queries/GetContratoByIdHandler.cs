@@ -1,4 +1,5 @@
-﻿using Contratos.Application.Errors;
+﻿using Contratos.Application.Configuration;
+using Contratos.Application.Errors;
 using Contratos.Application.Queries;
 using Contratos.Domain.Shared;
 using Contratos.Infrastructure.Persistence;
@@ -8,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Contratos.Infrastructure.Queries;
 
-public sealed class GetContratoByIdHandler(ContratosDbContext dbContext)
+public sealed class GetContratoByIdHandler(ContratosDbContext dbContext, TimeProvider reloj)
     : IRequestHandler<GetContratoByIdQuery, ContratoDetalleDto>
 {
     public async Task<ContratoDetalleDto> Handle(GetContratoByIdQuery request, CancellationToken cancellationToken)
@@ -20,15 +21,21 @@ public sealed class GetContratoByIdHandler(ContratosDbContext dbContext)
             .FirstOrDefaultAsync(c => c.ContratoId == contratoId, cancellationToken)
             ?? throw new DomainException(ContratosErrors.ContratoNoEncontrado());
 
-        // C5: el contrato y su factura se escriben en el mismo commit — nunca
-        // existe el uno sin el otro, aunque no haya FK entre agregados. Si
-        // faltara, es un fallo interno (§13.2), no un 500 sin cuerpo.
-        var factura = await dbContext.Facturas
-            .AsNoTracking()
-            .FirstOrDefaultAsync(f => f.FacturaId == contrato.FacturaId, cancellationToken)
-            ?? throw new DomainException(FacturasErrors.FacturaNoEncontrada());
+        // C5: un contrato con factura y la factura se escriben en el mismo
+        // commit, aunque no haya FK entre agregados. Si faltara, es un fallo
+        // interno (§13.2), no un 500 sin cuerpo. S22: un contrato de catering
+        // PENDIENTE_CONFIRMACION o ANULADO no tiene factura.
+        FacturaResumenDto? facturaDto = null;
+        if (contrato.FacturaId is { } facturaId)
+        {
+            var factura = await dbContext.Facturas
+                .AsNoTracking()
+                .FirstOrDefaultAsync(f => f.FacturaId == facturaId, cancellationToken)
+                ?? throw new DomainException(FacturasErrors.FacturaNoEncontrada());
+            facturaDto = new FacturaResumenDto(factura.FacturaId.Value, factura.Estado, factura.Total.Monto, factura.Total.Moneda);
+        }
 
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = ZonaNegocio.Hoy(reloj); // S21
 
         var pago = contrato.Pago is null
             ? null
@@ -40,7 +47,9 @@ public sealed class GetContratoByIdHandler(ContratosDbContext dbContext)
             new ServicioContratadoDto(contrato.Servicio.Tipo, contrato.Servicio.Nombre, contrato.Servicio.Precio.Monto, contrato.Servicio.Precio.Moneda),
             new VigenciaDto(contrato.Vigencia.FechaInicio, contrato.Vigencia.FechaFin, contrato.Vigencia.DuracionDias),
             contrato.EstadoDerivado(hoy),
-            new FacturaResumenDto(factura.FacturaId.Value, factura.Estado, factura.Total.Monto, factura.Total.Moneda),
-            pago);
+            facturaDto,
+            pago,
+            ZonaNegocio.EnZona(contrato.FechaCreacion),
+            ZonaNegocio.EnZona(contrato.FechaModificacion));
     }
 }

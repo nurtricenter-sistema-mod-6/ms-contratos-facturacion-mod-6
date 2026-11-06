@@ -1,3 +1,4 @@
+using Contratos.Application.Configuration;
 using Contratos.Application.Errors;
 using Contratos.Application.IntegrationEvents.Salientes;
 using Contratos.Application.Ports;
@@ -12,7 +13,8 @@ namespace Contratos.Application.EventHandlers;
 // del repositorio no va a la base y devuelve el estado ya cancelado.
 public sealed class PublicarContratoCanceladoHandler(
     IContratoRepository contratoRepository,
-    IIntegrationEventPublisher integrationEventPublisher) : INotificationHandler<ContratoCancelado>
+    IIntegrationEventPublisher integrationEventPublisher,
+    TimeProvider reloj) : INotificationHandler<ContratoCancelado>
 {
     public async Task Handle(ContratoCancelado notification, CancellationToken cancellationToken)
     {
@@ -24,7 +26,7 @@ public sealed class PublicarContratoCanceladoHandler(
             contrato.PacienteId.Value,
             contrato.Servicio.Tipo,
             notification.FacturaId.Value,
-            DateOnly.FromDateTime(DateTime.UtcNow),
+            ZonaNegocio.Hoy(reloj), // S21
             null);
 
         await integrationEventPublisher.PublishAsync(evento, cancellationToken);

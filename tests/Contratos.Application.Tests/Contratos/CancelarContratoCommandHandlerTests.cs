@@ -19,7 +19,7 @@ public class CancelarContratoCommandHandlerTests
             OrigenFactura.CONTRATACION,
             contratoId.Value,
             [new DetalleLinea("Servicio de prueba", 1, Money.Crear(200m, "BOB"))],
-            13m);
+            13m, new DateOnly(2026, 1, 1));
 
         var servicio = Servicio.Crear(TipoServicio.EVALUACION, "Servicio de prueba", Money.Crear(200m, "BOB"));
         var contrato = Contrato.Contratar(
@@ -27,7 +27,7 @@ public class CancelarContratoCommandHandlerTests
             pacienteId,
             servicio,
             Vigencia.Desde(DateOnly.FromDateTime(DateTime.UtcNow), 1),
-            factura.FacturaId);
+            factura.FacturaId, new DateOnly(2026, 1, 1));
 
         return (contrato, factura);
     }
@@ -78,5 +78,23 @@ public class CancelarContratoCommandHandlerTests
 
         Assert.Equal("CONTRATO_NO_ENCONTRADO", ex.Error.Code);
         Assert.Equal(ErrorType.NotFound, ex.Error.Type);
+    }
+
+    // S22 + S19: un contrato pendiente no tiene factura; cancelarlo es 409, nunca un 500.
+    [Fact]
+    public async Task Handle_ContratoPendienteDeConfirmacion_FallaConNoCancelable()
+    {
+        var contratos = new FakeContratoRepository();
+        var pendiente = ContratosDePrueba.CateringPendiente(Guid.NewGuid(), new DateOnly(2026, 3, 10));
+        contratos.Agregar(pendiente);
+        var unitOfWork = new FakeUnitOfWork();
+        var handler = new CancelarContratoCommandHandler(contratos, new FakeFacturaRepository(), unitOfWork);
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() =>
+            handler.Handle(new CancelarContratoCommand(pendiente.Id), CancellationToken.None));
+
+        Assert.Equal("C14_CONTRATO_NO_CANCELABLE", ex.Error.Code);
+        Assert.Equal(ErrorType.Conflict, ex.Error.Type);
+        Assert.Equal(0, unitOfWork.Commits);
     }
 }

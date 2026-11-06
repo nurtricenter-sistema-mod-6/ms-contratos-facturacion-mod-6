@@ -1,5 +1,7 @@
 ﻿using Contratos.Application.Errors;
+using Contratos.Application.Configuration;
 using Contratos.Application.Ports;
+using Contratos.Domain.Contratos;
 using Contratos.Domain.Shared;
 using Joseco.DDD.Core.Abstractions;
 using Joseco.DDD.Core.Results;
@@ -10,14 +12,19 @@ namespace Contratos.Application.Contratos.RegistrarPago;
 public sealed class RegistrarPagoCommandHandler(
     IContratoRepository contratoRepository,
     IFacturaRepository facturaRepository,
-    IUnitOfWork unitOfWork) : IRequestHandler<RegistrarPagoCommand>
+    IUnitOfWork unitOfWork,
+    TimeProvider reloj) : IRequestHandler<RegistrarPagoCommand>
 {
     public async Task Handle(RegistrarPagoCommand request, CancellationToken cancellationToken)
     {
         var contrato = await contratoRepository.GetByIdAsync(request.ContratoId)
             ?? throw new DomainException(ContratosErrors.ContratoNoEncontrado());
 
-        var factura = await facturaRepository.GetByIdAsync(contrato.FacturaId.Value)
+        // C14 (S22): un contrato pendiente todavía no tiene factura que pagar.
+        if (contrato.FacturaId is not { } facturaId)
+            throw new DomainException(ContratoErrors.EstadoInvalido());
+
+        var factura = await facturaRepository.GetByIdAsync(facturaId.Value)
             ?? throw new DomainException(FacturasErrors.FacturaNoEncontrada());
 
         var monto = Money.Crear(request.Monto, request.Moneda);
@@ -29,7 +36,7 @@ public sealed class RegistrarPagoCommandHandler(
         if (monto != factura.Total)
             throw new DomainException(ContratosErrors.PagoNoCoincideConTotal());
 
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = ZonaNegocio.Hoy(reloj); // S21
         contrato.RegistrarPago(Pago.Crear(hoy, monto, request.Referencia));
         factura.MarcarPagada();
 

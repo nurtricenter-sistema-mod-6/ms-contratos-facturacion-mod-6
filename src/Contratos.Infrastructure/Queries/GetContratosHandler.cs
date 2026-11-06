@@ -1,11 +1,12 @@
-﻿using Contratos.Application.Queries;
+﻿using Contratos.Application.Configuration;
+using Contratos.Application.Queries;
 using Contratos.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
 namespace Contratos.Infrastructure.Queries;
 
-public sealed class GetContratosHandler(ContratosDbContext dbContext)
+public sealed class GetContratosHandler(ContratosDbContext dbContext, TimeProvider reloj)
     : IRequestHandler<GetContratosQuery, IReadOnlyCollection<ContratoResumenDto>>
 {
     public async Task<IReadOnlyCollection<ContratoResumenDto>> Handle(GetContratosQuery request, CancellationToken cancellationToken)
@@ -19,7 +20,7 @@ public sealed class GetContratosHandler(ContratosDbContext dbContext)
             .Where(c => c.FechaContratacion >= request.Desde && c.FechaContratacion <= request.Hasta)
             .ToListAsync(cancellationToken);
 
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = ZonaNegocio.Hoy(reloj); // S21
 
         return contratos
             .Select(c => new { Contrato = c, Estado = c.EstadoDerivado(hoy) })
@@ -31,7 +32,9 @@ public sealed class GetContratosHandler(ContratosDbContext dbContext)
                 x.Contrato.FechaContratacion,
                 x.Contrato.Vigencia.FechaInicio,
                 x.Contrato.Vigencia.FechaFin,
-                x.Estado))
+                x.Estado,
+                ZonaNegocio.EnZona(x.Contrato.FechaCreacion),
+                ZonaNegocio.EnZona(x.Contrato.FechaModificacion)))
             .ToList();
     }
 }

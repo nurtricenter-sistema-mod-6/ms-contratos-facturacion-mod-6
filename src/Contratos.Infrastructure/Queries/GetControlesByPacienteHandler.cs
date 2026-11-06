@@ -1,4 +1,5 @@
-﻿using Contratos.Application.Queries;
+﻿using Contratos.Application.Configuration;
+using Contratos.Application.Queries;
 using Contratos.Domain.Shared;
 using Contratos.Infrastructure.Persistence;
 using MediatR;
@@ -24,7 +25,9 @@ public sealed class GetControlesByPacienteHandler(ContratosDbContext dbContext)
                 CobroMonto = c.Cobro.Monto,
                 CobroMoneda = c.Cobro.Moneda,
                 c.Pagado,
-                c.FacturaId
+                c.FacturaId,
+                c.FechaCreacion,
+                c.FechaModificacion
             })
             .ToListAsync(cancellationToken);
 
@@ -36,7 +39,9 @@ public sealed class GetControlesByPacienteHandler(ContratosDbContext dbContext)
                 c.CobroMonto,
                 c.CobroMoneda,
                 c.Pagado,
-                c.FacturaId.Value))
+                c.FacturaId.Value,
+                ZonaNegocio.EnZona(c.FechaCreacion),
+                ZonaNegocio.EnZona(c.FechaModificacion)))
             .ToList();
     }
 }

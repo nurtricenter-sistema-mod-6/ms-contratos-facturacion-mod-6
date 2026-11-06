@@ -102,13 +102,14 @@ colección. `PacienteConocido` es un **read model, no un agregado**:
 (§5.7). `Factura` es agregado propio porque nace de dos orígenes y uno —el
 control adicional— **no tiene contrato** (§5.2). Es materia de defensa.
 
-**Once invariantes NO viven en el agregado**, y no es un olvido (§6.1):
+**Diez invariantes NO viven en el agregado**, y no es un olvido (§6.1). C4 (15/30 días)
+se movió al agregado en el plan de adecuación (S16) y ya no está en esta tabla:
 
 | Código | Vive en | Por qué |
 |---|---|---|
-| C1, C2, C4, C9 | `ContratarServicioCommandHandler` | Dependen de la réplica `PacienteConocido` o del catálogo; el agregado no ve ninguno de los dos |
+| C1, C2, C9 | `ContratarServicioCommandHandler` | Dependen de la réplica `PacienteConocido` o del catálogo; el agregado no ve ninguno de los dos |
 | C3 | Ídem + índice único filtrado en base de datos | Es una regla sobre el conjunto de contratos del paciente |
-| C5 | Ídem + `UnitOfWork` | Es una regla sobre dos agregados a la vez |
+| C5 | Ídem y `ConfirmarContratoCateringCommandHandler` + `UnitOfWork` | Es una regla sobre dos agregados a la vez; el catering se factura al confirmarse (S22) |
 | C7, C10 | `ProcesarEvaluacionRegistradaCommandHandler` | Cruzan `ControlAdicional`, `Contrato` y el catálogo |
 | C8 | `CancelarContratoCommandHandler` | Cruza `Contrato` y `Factura` |
 | C13 (monto exacto) | `RegistrarPagoCommandHandler` | El total está en `Factura`, el pago en `Contrato` |
@@ -127,9 +128,18 @@ sobre el subtotal ya sumado (`MidpointRounding.AwayFromZero`) para que
 DuracionDias − 1` —15 días desde el 1 terminan el 15— y `EstaVigenteEn` es
 verdadero en **ambos** bordes. Para `CATERING` las fechas salen de
 `PacienteConocido` (RN-01b): el comando no las acepta y la `FechaInicio` opcional
-se **ignora en silencio**. `COMPLETADO` se **deriva** para leer —`EstadoDerivado(hoy)`,
-nunca la columna— y se materializa con `Contrato.Completar(hoy)` antes de
-recontratar: ese cierre perezoso hace viable el índice único filtrado de C3.
+se **ignora en silencio**. La regla 15/30 (C4) la comprueba `Contrato.ContratarCatering`.
+`COMPLETADO` se **deriva** para leer —`EstadoDerivado(hoy)`, nunca la columna— y lo
+materializa el job `TareasProgramadas` una vez por día de La Paz (S16), que publica
+`contrato.completado`; el cierre al recontratar queda como red de seguridad del índice
+único filtrado de C3. «Hoy» siempre es `ZonaNegocio.Hoy(TimeProvider)` (S21), nunca
+`DateTime.Now` ni `DateTime.UtcNow`.
+
+**Saga de catering (S22, C23).** El catering nace `PENDIENTE_CONFIRMACION` y sin factura.
+`calendario.creado` lo confirma (factura + `ACTIVO` en un commit, `contrato.confirmado`);
+`calendario.rechazado` o el TIMEOUT de 10 min lo anulan (`contrato.anulado`). Las
+respuestas son idempotentes y la carrera con el TIMEOUT la resuelve `xmin`. EVALUACION
+y ASESORAMIENTO no pasan por la saga. Ver `docs/DESIGN.md` §21.4.
 
 **RN-06 es una lectura binaria, no un contador.** Con catering vigente en la fecha
 nunca se cobra un control, y una `QUINCENAL` no genera cobro jamás. No cobrar es
@@ -167,6 +177,7 @@ src/Contratos.Infrastructure  DbContext, configuraciones, repositorios,
 src/Contratos.WebApi          controllers, Program.cs, middleware de excepciones
 tests/Contratos.Domain.Tests       un test por invariante de dominio
 tests/Contratos.Application.Tests  orquestación, idempotencia y contratos
+tests/Contratos.IntegrationTests   flujos F4–F7 contra PostgreSQL real (Testcontainers)
 ```
 
 ## Comandos
@@ -174,6 +185,7 @@ tests/Contratos.Application.Tests  orquestación, idempotencia y contratos
 ```
 dotnet build
 dotnet test
+dotnet test --filter Capa=Integracion         # requiere Docker
 dotnet run --project src/Contratos.WebApi     # http://localhost:5030/swagger
 dotnet ef migrations add <Nombre> --project src/Contratos.Infrastructure --startup-project src/Contratos.WebApi
 dotnet format

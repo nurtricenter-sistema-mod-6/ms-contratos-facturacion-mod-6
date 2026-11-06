@@ -19,6 +19,10 @@ public sealed class Factura : AggregateRoot
     public Money Total { get; private set; }
     public EstadoFactura Estado { get; private set; }
 
+    // S23: las fija la capa de persistencia, nunca un handler.
+    public DateTimeOffset FechaCreacion { get; private set; }
+    public DateTimeOffset FechaModificacion { get; private set; }
+
     private Factura()
     {
         FacturaId = null!;
@@ -36,14 +40,15 @@ public sealed class Factura : AggregateRoot
         IEnumerable<LineaFactura> lineas,
         Money subtotal,
         Money impuesto,
-        Money total)
+        Money total,
+        DateOnly fecha)
         : base(facturaId.Value)
     {
         FacturaId = facturaId;
         PacienteId = pacienteId;
         Origen = origen;
         ReferenciaId = referenciaId;
-        Fecha = DateOnly.FromDateTime(DateTime.UtcNow);
+        Fecha = fecha;
         _lineas.AddRange(lineas);
         Subtotal = subtotal;
         Impuesto = impuesto;
@@ -56,7 +61,8 @@ public sealed class Factura : AggregateRoot
         OrigenFactura origen,
         Guid referenciaId,
         IReadOnlyCollection<DetalleLinea> detalles,
-        decimal pctImpuesto)
+        decimal pctImpuesto,
+        DateOnly fecha)
     {
         // C11 (RN-25): la factura exige al menos una línea.
         if (detalles.Count == 0)
@@ -82,7 +88,7 @@ public sealed class Factura : AggregateRoot
         var impuesto = subtotal.PorPorcentaje(pctImpuesto);
         var total = subtotal.Sumar(impuesto);
 
-        var factura = new Factura(FacturaId.New(), pacienteId, origen, referenciaId, lineas, subtotal, impuesto, total);
+        var factura = new Factura(FacturaId.New(), pacienteId, origen, referenciaId, lineas, subtotal, impuesto, total, fecha);
 
         factura.AddDomainEvent(new FacturaEmitida(
             factura.FacturaId,

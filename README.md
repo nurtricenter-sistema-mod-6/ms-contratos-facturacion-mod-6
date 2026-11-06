@@ -312,11 +312,13 @@ ni `204`), y los errores comparten un único formato:
 
 | Verbo | Ruta | Qué hace |
 |---|---|---|
-| `POST` | `/api/contratos` | Contrata un servicio y emite su factura en el mismo commit (`ContratarServicioCommand`) |
+| `POST` | `/api/contratos` | Contrata un servicio (`ContratarServicioCommand`). EVALUACION y ASESORAMIENTO emiten su factura en el mismo commit; CATERING nace `PENDIENTE_CONFIRMACION` con `facturaId: null` y se factura cuando ms-catering confirma el calendario (saga, `docs/DESIGN.md` §21.4) |
 | `POST` | `/api/contratos/{id}/pago` | Registra el pago del contrato (`RegistrarPagoCommand`) — el monto debe coincidir exactamente con el total de la factura (C13) |
 | `POST` | `/api/contratos/{id}/cancelar` | Cancela el contrato (`CancelarContratoCommand`); anula la factura solo si sigue `EMITIDA` (C8) |
 | `GET` | `/api/contratos?desde=&hasta=&estado=` | Lista contratos por período y estado **derivado** (`GetContratosQuery`) |
-| `GET` | `/api/contratos/{id}` | Detalle de un contrato (`GetContratoByIdQuery`) |
+| `GET` | `/api/contratos/{id}` | Detalle de un contrato (`GetContratoByIdQuery`). `factura` es `null` mientras el catering está pendiente o si se anuló |
+
+Todas las respuestas GET incluyen `fechaCreacion` y `fechaModificacion` en UTC-4 (`-04:00`). Todo error responde `{ "codigo", "mensaje" }` (`docs/DESIGN.md` §13.4).
 
 ### Facturas y controles del paciente — `api/pacientes` (HU-21, HU-22)
 
@@ -375,7 +377,9 @@ dotnet run --project src/Contratos.WebApi     # http://localhost:5030/swagger
 `dotnet test` corre `tests/Contratos.Domain.Tests` (un test por cada
 invariante de dominio, incluido el rechazo de `"EUR"` en `Money`) y
 `tests/Contratos.Application.Tests` (orquestación, idempotencia y contratos
-de eventos). Las migraciones se aplican automáticamente al arrancar en
+de eventos) y `tests/Contratos.IntegrationTests` (flujos F4–F7 contra
+PostgreSQL real con Testcontainers: inbox atómico, saga de catering, errores
+y auditoría; requiere Docker, `dotnet test --filter Capa=Integracion`). Las migraciones se aplican automáticamente al arrancar en
 `Development`.
 
 ### Demo

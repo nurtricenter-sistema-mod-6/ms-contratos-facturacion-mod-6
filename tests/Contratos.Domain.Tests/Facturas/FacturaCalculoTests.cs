@@ -7,7 +7,7 @@ namespace Contratos.Domain.Tests.Facturas;
 public class FacturaCalculoTests
 {
     private static Factura Emitir(IReadOnlyCollection<DetalleLinea> detalles, decimal pct) =>
-        Factura.Emitir(PacienteId.From(Guid.NewGuid()), OrigenFactura.CONTRATACION, Guid.NewGuid(), detalles, pct);
+        Factura.Emitir(PacienteId.From(Guid.NewGuid()), OrigenFactura.CONTRATACION, Guid.NewGuid(), detalles, pct, new DateOnly(2026, 1, 1));
 
     [Fact]
     public void Emitir_ConDosLineas_CalculaSubtotalEsperado()

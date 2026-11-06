@@ -10,20 +10,23 @@ using MediatR;
 
 namespace Contratos.Application.Contratos.ContratarServicio;
 
-// Orden exacto (§12.1 de DESIGN.md): C1 -> C9 -> C2 -> C4 -> C12 -> C3 ->
-// ObtenerServicioParaContrato -> emitir factura -> crear contrato -> un solo commit (C5).
+// Orden exacto (§12.1 de DESIGN.md): C1 -> C9 -> C2 -> C12 -> C3 ->
+// ObtenerServicioParaContrato -> crear contrato -> un solo commit.
+// CATERING (S22): nace PENDIENTE_CONFIRMACION y sin factura; C4 lo comprueba
+// el agregado. Los demás servicios emiten su factura en el mismo commit (C5).
 public sealed class ContratarServicioCommandHandler(
     IPacienteConocidoStore pacienteConocidoStore,
     IServicioCatalogoRepository servicioCatalogoRepository,
     IContratoRepository contratoRepository,
     IFacturaRepository facturaRepository,
     FacturacionOptions facturacionOptions,
-    IUnitOfWork unitOfWork) : IRequestHandler<ContratarServicioCommand, ContratarServicioResult>
+    IUnitOfWork unitOfWork,
+    TimeProvider reloj) : IRequestHandler<ContratarServicioCommand, ContratarServicioResult>
 {
     public async Task<ContratarServicioResult> Handle(ContratarServicioCommand request, CancellationToken cancellationToken)
     {
         var pacienteId = PacienteId.From(request.PacienteId);
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+        var hoy = ZonaNegocio.Hoy(reloj); // S21
 
         // C1: solo se contrata para un paciente conocido.
         var replica = await pacienteConocidoStore.GetByIdAsync(pacienteId)
@@ -39,17 +42,17 @@ public sealed class ContratarServicioCommandHandler(
         Vigencia vigencia;
         if (request.TipoServicio == TipoServicio.CATERING)
         {
-            // C2: contratar CATERING exige plan alimenticio activo replicado.
-            if (!replica.TienePlanActivo)
+            // C2: contratar CATERING exige plan alimenticio activo replicado, con
+            // sus fechas (S19: una réplica incompleta es un 400, nunca un 500).
+            if (!replica.TienePlanActivo
+                || replica.PlanFechaInicio is not { } planFechaInicio
+                || replica.PlanDuracionDias is not { } duracionDias)
                 throw new DomainException(ContratosErrors.SinPlanActivo());
 
-            // C4 (RN-01b): la vigencia se copia de la réplica del plan, nunca del
+            // RN-01b: la vigencia se copia de la réplica del plan, nunca del
             // command; la FechaInicio que traiga el cliente se ignora en silencio.
-            var duracionDias = replica.PlanDuracionDias;
-            if (duracionDias is not (15 or 30))
-                throw new DomainException(ContratosErrors.DuracionInvalida());
-
-            vigencia = Vigencia.Desde(replica.PlanFechaInicio!.Value, duracionDias.Value);
+            // C4 (15 o 30 días) lo comprueba Contrato.ContratarCatering (S16).
+            vigencia = Vigencia.Desde(planFechaInicio, duracionDias);
         }
         else
         {
@@ -65,7 +68,7 @@ public sealed class ContratarServicioCommandHandler(
             vencido.Completar(hoy);
 
         // C3 (RN-19, INC-S10): la unicidad de "activo" solo aplica a CATERING,
-        // comprobando además que la vigencia solape.
+        // comprobando además que la vigencia solape. Un pendiente también cuenta (S22).
         if (request.TipoServicio == TipoServicio.CATERING
             && await contratoRepository.ExisteCateringActivoParaPacienteAsync(pacienteId, vigencia.FechaInicio))
         {
@@ -75,9 +78,20 @@ public sealed class ContratarServicioCommandHandler(
         // C15/RN-26: el precio se copia del catálogo, clonado, y queda congelado.
         var servicio = servicioCatalogo.ObtenerServicioParaContrato();
 
+        var contratoId = ContratoId.New();
+
+        if (request.TipoServicio == TipoServicio.CATERING)
+        {
+            // S22, paso 1: publica ServicioContratado; la factura se emite cuando
+            // ms-catering confirme el calendario (ConfirmarContratoCateringCommandHandler).
+            var pendiente = Contrato.ContratarCatering(contratoId, pacienteId, servicio, vigencia, hoy);
+            await contratoRepository.AddAsync(pendiente);
+            await unitOfWork.CommitAsync(cancellationToken);
+            return new ContratarServicioResult(pendiente.ContratoId.Value, null);
+        }
+
         // La factura necesita el ContratoId como referencia antes de que el
         // contrato exista: se genera aquí y se reutiliza en Contrato.Contratar.
-        var contratoId = ContratoId.New();
         var detalle = new DetalleLinea(servicio.Nombre, 1, servicio.Precio);
 
         var factura = Factura.Emitir(
@@ -85,9 +99,10 @@ public sealed class ContratarServicioCommandHandler(
             OrigenFactura.CONTRATACION,
             contratoId.Value,
             [detalle],
-            facturacionOptions.PorcentajeImpuesto);
+            facturacionOptions.PorcentajeImpuesto,
+            hoy);
 
-        var contrato = Contrato.Contratar(contratoId, pacienteId, servicio, vigencia, factura.FacturaId);
+        var contrato = Contrato.Contratar(contratoId, pacienteId, servicio, vigencia, factura.FacturaId, hoy);
 
         await facturaRepository.AddAsync(factura);
         await contratoRepository.AddAsync(contrato);

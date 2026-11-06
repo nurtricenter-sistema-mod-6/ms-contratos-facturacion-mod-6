@@ -22,10 +22,7 @@ public static class ContratosErrors
         "El paciente ya tiene un contrato de catering activo y vigente.",
         ErrorType.Conflict);
 
-    public static Error DuracionInvalida() => new(
-        "C4_DURACION_INVALIDA",
-        "La duración del plan alimenticio debe ser de 15 o 30 días.",
-        ErrorType.Validation);
+    // C4_DURACION_INVALIDA vive en Domain (ContratoErrors.DuracionInvalida, S16).
 
     // C13, mitad de Application: el pago no cubre exactamente el total de la
     // factura, en su misma moneda. La otra mitad (unicidad del pago) es

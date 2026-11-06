@@ -11,4 +11,5 @@ public sealed record ContratarServicioCommand(
     TipoServicio TipoServicio,
     DateOnly? FechaInicio) : IRequest<ContratarServicioResult>;
 
-public sealed record ContratarServicioResult(Guid ContratoId, Guid FacturaId);
+// S22: FacturaId es null para CATERING, que se factura al confirmarse el calendario.
+public sealed record ContratarServicioResult(Guid ContratoId, Guid? FacturaId);

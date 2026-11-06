@@ -10,8 +10,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Contratos.Infrastructure.Persistence;
 
-public sealed class ContratosDbContext(DbContextOptions<ContratosDbContext> options) : DbContext(options)
+public sealed class ContratosDbContext(DbContextOptions<ContratosDbContext> options, TimeProvider? reloj = null)
+    : DbContext(options)
 {
+    // S21/S23: el reloj inyectado; el diseño de migraciones no lo trae y usa el del sistema.
+    private readonly TimeProvider _reloj = reloj ?? TimeProvider.System;
+
     public DbSet<ServicioCatalogo> ServiciosCatalogo => Set<ServicioCatalogo>();
     public DbSet<Contrato> Contratos => Set<Contrato>();
     public DbSet<Factura> Facturas => Set<Factura>();
@@ -28,5 +32,17 @@ public sealed class ContratosDbContext(DbContextOptions<ContratosDbContext> opti
         // si no se ignora aquí, EF intenta mapear el tipo base y la migración sale
         // con una tabla que nadie pidió.
         modelBuilder.Ignore<DomainEvent>();
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        Auditoria.Aplicar(ChangeTracker, _reloj);
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        Auditoria.Aplicar(ChangeTracker, _reloj);
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 }

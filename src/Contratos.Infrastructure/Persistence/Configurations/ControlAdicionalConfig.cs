@@ -57,6 +57,8 @@ public sealed class ControlAdicionalConfig : IEntityTypeConfiguration<ControlAdi
 
         builder.HasIndex(c => c.PacienteId).HasDatabaseName("ix_controles_adicionales_paciente_id");
 
+        Auditoria.Configurar(builder);
+
         builder.Ignore(c => c.DomainEvents);
     }
 }

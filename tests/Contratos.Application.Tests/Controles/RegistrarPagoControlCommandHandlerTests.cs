@@ -20,7 +20,7 @@ public class RegistrarPagoControlCommandHandlerTests
             OrigenFactura.CONTROL_ADICIONAL,
             controlId.Value,
             [new DetalleLinea("Evaluación corporal y consulta", 1, Money.Crear(150m, "BOB"))],
-            13m);
+            13m, new DateOnly(2026, 1, 1));
 
         var control = ControlAdicional.Generar(
             controlId, pacienteId, EvaluacionId.From(Guid.NewGuid()), hoy, Money.Crear(150m, "BOB"), factura.FacturaId);

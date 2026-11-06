@@ -1,5 +1,6 @@
 ﻿using Contratos.Application.Errors;
 using Contratos.Application.Ports;
+using Contratos.Domain.Contratos;
 using Contratos.Domain.Shared;
 using Joseco.DDD.Core.Abstractions;
 using Joseco.DDD.Core.Results;
@@ -17,7 +18,11 @@ public sealed class CancelarContratoCommandHandler(
         var contrato = await contratoRepository.GetByIdAsync(request.ContratoId)
             ?? throw new DomainException(ContratosErrors.ContratoNoEncontrado());
 
-        var factura = await facturaRepository.GetByIdAsync(contrato.FacturaId.Value)
+        // C14 (S22): un contrato pendiente no es cancelable (se anula por la saga).
+        if (contrato.FacturaId is not { } facturaId)
+            throw new DomainException(ContratoErrors.NoCancelable());
+
+        var factura = await facturaRepository.GetByIdAsync(facturaId.Value)
             ?? throw new DomainException(FacturasErrors.FacturaNoEncontrada());
 
         contrato.Cancelar();

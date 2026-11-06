@@ -19,7 +19,8 @@ public sealed class ProcesarEvaluacionRegistradaCommandHandler(
     IServicioCatalogoRepository servicioCatalogoRepository,
     IFacturaRepository facturaRepository,
     FacturacionOptions facturacionOptions,
-    IUnitOfWork unitOfWork) : IRequestHandler<ProcesarEvaluacionRegistradaCommand>
+    IUnitOfWork unitOfWork,
+    TimeProvider reloj) : IRequestHandler<ProcesarEvaluacionRegistradaCommand>
 {
     public async Task Handle(ProcesarEvaluacionRegistradaCommand request, CancellationToken cancellationToken)
     {
@@ -53,7 +54,8 @@ public sealed class ProcesarEvaluacionRegistradaCommandHandler(
             OrigenFactura.CONTROL_ADICIONAL,
             controlId.Value,
             [detalle],
-            facturacionOptions.PorcentajeImpuesto);
+            facturacionOptions.PorcentajeImpuesto,
+            ZonaNegocio.Hoy(reloj)); // S21
 
         var control = ControlAdicional.Generar(controlId, pacienteId, evaluacionId, request.Fecha, cobro, factura.FacturaId);
 

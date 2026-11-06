@@ -1,4 +1,5 @@
-﻿using Contratos.Application.Queries;
+﻿using Contratos.Application.Configuration;
+using Contratos.Application.Queries;
 using Contratos.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -26,12 +27,16 @@ public sealed class GetServiciosHandler(ContratosDbContext dbContext)
                 s.Nombre,
                 Monto = s.PrecioVigente.Monto,
                 Moneda = s.PrecioVigente.Moneda,
-                s.Activo
+                s.Activo,
+                s.FechaCreacion,
+                s.FechaModificacion
             })
             .ToListAsync(cancellationToken);
 
         return proyectados
-            .Select(s => new ServicioDto(s.ServicioId.Value, s.Tipo, s.Nombre, s.Monto, s.Moneda, s.Activo))
+            .Select(s => new ServicioDto(
+                s.ServicioId.Value, s.Tipo, s.Nombre, s.Monto, s.Moneda, s.Activo,
+                ZonaNegocio.EnZona(s.FechaCreacion), ZonaNegocio.EnZona(s.FechaModificacion)))
             .ToList();
     }
 }

@@ -14,7 +14,7 @@ public class FacturaTests
             OrigenFactura.CONTRATACION,
             Guid.NewGuid(),
             [detalle],
-            13m);
+            13m, new DateOnly(2026, 1, 1));
     }
 
     [Fact]

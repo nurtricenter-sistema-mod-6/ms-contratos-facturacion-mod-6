@@ -20,6 +20,9 @@ public sealed class OutboxIntegrationEventPublisher(ContratosDbContext dbContext
         [typeof(FacturaEmitidaIntegrationEvent)] = "factura.emitida",
         [typeof(ContratoCanceladoIntegrationEvent)] = "contrato.cancelado",
         [typeof(ContratoCompletadoIntegrationEvent)] = "contrato.completado",
+        // S22: saga de contratación de catering (ESTADO-IMPLEMENTACION.md §5.1).
+        [typeof(ContratoConfirmadoIntegrationEvent)] = "contrato.confirmado",
+        [typeof(ContratoAnuladoIntegrationEvent)] = "contrato.anulado",
     };
 
     public Task PublishAsync<TEvent>(TEvent evento, CancellationToken ct = default) where TEvent : class

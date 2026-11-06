@@ -19,7 +19,7 @@ public class RegistrarPagoCommandHandlerTests
             OrigenFactura.CONTRATACION,
             contratoId.Value,
             [new DetalleLinea("Servicio de prueba", 1, Money.Crear(precioLinea, moneda))],
-            pctImpuesto);
+            pctImpuesto, new DateOnly(2026, 1, 1));
 
         var servicio = Servicio.Crear(TipoServicio.EVALUACION, "Servicio de prueba", Money.Crear(precioLinea, moneda));
         var contrato = Contrato.Contratar(
@@ -27,7 +27,7 @@ public class RegistrarPagoCommandHandlerTests
             pacienteId,
             servicio,
             Vigencia.Desde(DateOnly.FromDateTime(DateTime.UtcNow), 1),
-            factura.FacturaId);
+            factura.FacturaId, new DateOnly(2026, 1, 1));
 
         return (contrato, factura);
     }
@@ -41,7 +41,7 @@ public class RegistrarPagoCommandHandlerTests
         facturas.Agregar(factura);
         var unitOfWork = new FakeUnitOfWork();
 
-        return (new RegistrarPagoCommandHandler(contratos, facturas, unitOfWork), contratos, facturas, unitOfWork);
+        return (new RegistrarPagoCommandHandler(contratos, facturas, unitOfWork, new RelojFijo()), contratos, facturas, unitOfWork);
     }
 
     [Fact]
@@ -91,12 +91,28 @@ public class RegistrarPagoCommandHandlerTests
     {
         var contratos = new FakeContratoRepository();
         var facturas = new FakeFacturaRepository();
-        var handler = new RegistrarPagoCommandHandler(contratos, facturas, new FakeUnitOfWork());
+        var handler = new RegistrarPagoCommandHandler(contratos, facturas, new FakeUnitOfWork(), new RelojFijo());
         var command = new RegistrarPagoCommand(Guid.NewGuid(), 226m, "BOB", null);
 
         var ex = await Assert.ThrowsAsync<DomainException>(() => handler.Handle(command, CancellationToken.None));
 
         Assert.Equal("CONTRATO_NO_ENCONTRADO", ex.Error.Code);
         Assert.Equal(ErrorType.NotFound, ex.Error.Type);
+    }
+
+    // S22 + S19: un contrato pendiente no tiene factura; pagarlo es 409, nunca un 500.
+    [Fact]
+    public async Task Handle_ContratoPendienteDeConfirmacion_FallaConEstadoInvalido()
+    {
+        var contratos = new FakeContratoRepository();
+        var pendiente = ContratosDePrueba.CateringPendiente(Guid.NewGuid(), new DateOnly(2026, 3, 10));
+        contratos.Agregar(pendiente);
+        var handler = new RegistrarPagoCommandHandler(contratos, new FakeFacturaRepository(), new FakeUnitOfWork(), new RelojFijo());
+
+        var ex = await Assert.ThrowsAsync<DomainException>(() =>
+            handler.Handle(new RegistrarPagoCommand(pendiente.Id, 565m, "BOB", null), CancellationToken.None));
+
+        Assert.Equal("C14_CONTRATO_ESTADO_INVALIDO", ex.Error.Code);
+        Assert.Equal(ErrorType.Conflict, ex.Error.Type);
     }
 }

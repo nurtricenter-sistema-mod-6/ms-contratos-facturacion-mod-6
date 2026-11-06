@@ -21,7 +21,7 @@ public class PublicarFacturaEmitidaHandlerTests
             OrigenFactura.CONTRATACION,
             Guid.NewGuid(),
             [new DetalleLinea("Servicio de prueba", 1, Money.Crear(100m, "BOB"))],
-            13m);
+            13m, new DateOnly(2026, 1, 1));
         var evento = Assert.Single(factura.DomainEvents.OfType<FacturaEmitida>());
 
         await handler.Handle(evento, CancellationToken.None);

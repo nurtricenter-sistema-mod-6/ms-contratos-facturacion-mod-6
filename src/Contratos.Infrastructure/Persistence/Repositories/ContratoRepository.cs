@@ -30,14 +30,15 @@ public sealed class ContratoRepository(ContratosDbContext dbContext) : IContrato
                 && c.Estado == EstadoContrato.ACTIVO);
     }
 
-    // C3 (RN-19): un contrato de catering activo cuya vigencia solape con la fecha dada.
+    // C3 (RN-19): un contrato de catering activo o pendiente de confirmación
+    // (S22) cuya vigencia solape con la fecha dada.
     public async Task<bool> ExisteCateringActivoParaPacienteAsync(PacienteId pacienteId, DateOnly fecha)
     {
         return await dbContext.Contratos
             .AsNoTracking()
             .AnyAsync(c => c.PacienteId == pacienteId
                 && c.Servicio.Tipo == TipoServicio.CATERING
-                && c.Estado == EstadoContrato.ACTIVO
+                && (c.Estado == EstadoContrato.ACTIVO || c.Estado == EstadoContrato.PENDIENTE_CONFIRMACION)
                 && c.Vigencia.FechaInicio <= fecha
                 && c.Vigencia.FechaFin >= fecha);
     }
@@ -63,6 +64,22 @@ public sealed class ContratoRepository(ContratosDbContext dbContext) : IContrato
                 && c.Servicio.Tipo == tipo
                 && c.Estado == EstadoContrato.ACTIVO
                 && c.Vigencia.FechaFin < hoy)
+            .ToListAsync();
+    }
+
+    // S16 (C12): el proceso diario completa todos los ACTIVO vencidos.
+    public async Task<IReadOnlyCollection<Contrato>> GetActivosVencidosAsync(DateOnly hoy)
+    {
+        return await dbContext.Contratos
+            .Where(c => c.Estado == EstadoContrato.ACTIVO && c.Vigencia.FechaFin < hoy)
+            .ToListAsync();
+    }
+
+    // S22: pendientes sin respuesta de ms-catering dentro del plazo (TIMEOUT).
+    public async Task<IReadOnlyCollection<Contrato>> GetPendientesCreadosAntesDeAsync(DateTimeOffset limite)
+    {
+        return await dbContext.Contratos
+            .Where(c => c.Estado == EstadoContrato.PENDIENTE_CONFIRMACION && c.FechaCreacion < limite)
             .ToListAsync();
     }
 }

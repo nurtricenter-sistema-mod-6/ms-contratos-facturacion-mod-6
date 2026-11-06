@@ -22,6 +22,10 @@ public static class MensajeriaExtensions
         services.AddScoped<IManejadorEventoIntegracion, PacienteRegistradoManejador>();
         services.AddScoped<IManejadorEventoIntegracion, PlanNutricionalCreadoManejador>();
         services.AddScoped<IManejadorEventoIntegracion, EvaluacionRegistradaManejador>();
+        // S22: respuestas de ms-catering a la saga de contratación.
+        services.AddScoped<IManejadorEventoIntegracion, CalendarioCreadoManejador>();
+        services.AddScoped<IManejadorEventoIntegracion, CalendarioRechazadoManejador>();
+        services.AddSingleton<ProcesadorMensajeIntegracion>();
         services.AddHostedService<ConsumidorEventosIntegracion>();
 
         return services;

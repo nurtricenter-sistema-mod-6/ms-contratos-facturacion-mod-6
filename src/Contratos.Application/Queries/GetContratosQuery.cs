@@ -13,4 +13,7 @@ public sealed record ContratoResumenDto(
     DateOnly FechaContratacion,
     DateOnly VigenciaFechaInicio,
     DateOnly VigenciaFechaFin,
-    EstadoContrato Estado);
+    EstadoContrato Estado,
+    // S23: en UTC-4 (America/La_Paz), con desplazamiento -04:00.
+    DateTimeOffset FechaCreacion,
+    DateTimeOffset FechaModificacion);

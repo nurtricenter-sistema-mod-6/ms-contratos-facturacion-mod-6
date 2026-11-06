@@ -18,4 +18,8 @@ public sealed class PacienteConocido
     // C4 (RN-01b): la vigencia del catering se deriva de aquí, nunca del command.
     public DateOnly? PlanFechaInicio { get; set; }
     public int? PlanDuracionDias { get; set; }
+
+    // S23: las fija la capa de persistencia, nunca un handler.
+    public DateTimeOffset FechaCreacion { get; init; }
+    public DateTimeOffset FechaModificacion { get; init; }
 }

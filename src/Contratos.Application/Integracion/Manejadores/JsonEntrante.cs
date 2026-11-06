@@ -23,4 +23,10 @@ internal static class JsonEntrante
     public static T Leer<T>(string json, JsonSerializerOptions opciones) =>
         JsonSerializer.Deserialize<T>(json, opciones)
         ?? throw new JsonException($"Payload vacío para {typeof(T).Name}.");
+
+    // Un identificador obligatorio ausente o vacío también incumple el contrato.
+    public static Guid Requerido(Guid? valor, string campo) =>
+        valor is { } id && id != Guid.Empty
+            ? id
+            : throw new JsonException($"El campo obligatorio '{campo}' falta o está vacío.");
 }

@@ -24,10 +24,10 @@ public sealed class ContratoConfig : IEntityTypeConfiguration<Contrato>
             .HasConversion(id => id.Value, value => PacienteId.From(value))
             .IsRequired();
 
+        // S22: null mientras el contrato de catering está PENDIENTE_CONFIRMACION.
         builder.Property(c => c.FacturaId)
             .HasColumnName("factura_id")
-            .HasConversion(id => id.Value, value => FacturaId.From(value))
-            .IsRequired();
+            .HasConversion(id => id!.Value, value => FacturaId.From(value));
 
         builder.Property(c => c.FechaContratacion)
             .HasColumnName("fecha_contratacion")
@@ -36,8 +36,12 @@ public sealed class ContratoConfig : IEntityTypeConfiguration<Contrato>
         builder.Property(c => c.Estado)
             .HasColumnName("estado")
             .HasConversion<string>()
-            .HasMaxLength(20)
+            .HasMaxLength(30) // PENDIENTE_CONFIRMACION tiene 22 caracteres (S22)
             .IsRequired();
+
+        // S22: la respuesta de la saga (calendario.*) y el job de TIMEOUT pueden
+        // tocar el mismo contrato a la vez; xmin de PostgreSQL detecta la carrera.
+        builder.Property<uint>("Version").IsRowVersion();
 
         // servicio_tipo en minúsculas explícito: el índice único filtrado lo referencia literal.
         builder.OwnsOne(c => c.Servicio, servicio =>
@@ -77,8 +81,10 @@ public sealed class ContratoConfig : IEntityTypeConfiguration<Contrato>
             });
         });
 
-        // C3/RN-19 (D-05): respaldo físico único ahora que C12 (cierre perezoso)
-        // garantiza que ningún contrato vencido conserva ACTIVO al recontratar.
+        // C3/RN-19 (D-05): respaldo físico único. C12 (proceso diario, S16, y la
+        // red de seguridad al recontratar) garantiza que ningún contrato vencido
+        // conserva ACTIVO. Un catering PENDIENTE_CONFIRMACION también ocupa el
+        // lugar (S22).
         // El nombre va en HasIndex(..., "nombre"), no solo en HasDatabaseName():
         // dos HasIndex() sobre la MISMA propiedad sin nombre en la firma se
         // fusionan en un único índice (EF Core reutiliza el IndexBuilder por
@@ -86,10 +92,12 @@ public sealed class ContratoConfig : IEntityTypeConfiguration<Contrato>
         // renombra el primero en vez de crear uno nuevo.
         builder.HasIndex(c => c.PacienteId, "ux_contratos_catering_activo_por_paciente")
             .IsUnique()
-            .HasFilter("servicio_tipo = 'CATERING' AND estado = 'ACTIVO'");
+            .HasFilter("servicio_tipo = 'CATERING' AND estado IN ('ACTIVO', 'PENDIENTE_CONFIRMACION')");
 
         builder.HasIndex(c => c.PacienteId, "ix_contratos_paciente_id");
         builder.HasIndex(c => c.FechaContratacion, "ix_contratos_fecha_contratacion");
+
+        Auditoria.Configurar(builder);
 
         builder.Ignore(c => c.DomainEvents);
     }

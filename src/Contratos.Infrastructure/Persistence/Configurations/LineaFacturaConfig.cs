@@ -34,5 +34,7 @@ public sealed class LineaFacturaConfig : IEntityTypeConfiguration<LineaFactura>
 
         // C19: el subtotal se calcula (Cantidad × PrecioUnitario), nunca se persiste.
         builder.Ignore(l => l.Subtotal);
+
+        Auditoria.Configurar(builder);
     }
 }

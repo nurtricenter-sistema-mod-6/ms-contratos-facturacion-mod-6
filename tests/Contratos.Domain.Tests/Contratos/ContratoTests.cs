@@ -11,12 +11,15 @@ public class ContratoTests
         var servicio = Servicio.Crear(tipo, "Catering mensual", Money.Crear(1000m, "BOB"));
         var vigencia = Vigencia.Desde(fechaInicio, duracionDias);
 
-        return Contrato.Contratar(
-            ContratoId.New(),
-            PacienteId.From(Guid.NewGuid()),
-            servicio,
-            vigencia,
-            FacturaId.New());
+        if (tipo != TipoServicio.CATERING)
+            return Contrato.Contratar(
+                ContratoId.New(), PacienteId.From(Guid.NewGuid()), servicio, vigencia, FacturaId.New(), new DateOnly(2026, 1, 1));
+
+        // S22: el catering nace pendiente y se confirma con su factura.
+        var contrato = Contrato.ContratarCatering(
+            ContratoId.New(), PacienteId.From(Guid.NewGuid()), servicio, vigencia, new DateOnly(2026, 1, 1));
+        contrato.Confirmar(FacturaId.New());
+        return contrato;
     }
 
     [Fact]
@@ -136,7 +139,9 @@ public class ContratoTests
     [InlineData(TipoServicio.ASESORAMIENTO, false)]
     public void EsCatering_DistingueCorrectamente(TipoServicio tipo, bool esperado)
     {
-        var contrato = CrearContrato(tipo, new DateOnly(2026, 1, 1), 1);
+        // C4 (S16): el catering dura 15 o 30 días; los demás servicios, uno.
+        var dias = tipo == TipoServicio.CATERING ? 15 : 1;
+        var contrato = CrearContrato(tipo, new DateOnly(2026, 1, 1), dias);
 
         Assert.Equal(esperado, contrato.EsCatering());
     }

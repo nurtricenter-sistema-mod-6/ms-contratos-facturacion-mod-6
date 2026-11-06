@@ -2,6 +2,14 @@
 ### ms-contratos-facturacion — demo/demo.http
 ### Fase 6 (docs/DESIGN.md §12 y §17).
 ###
+### AVISO (plan de adecuación, P3): este demo es del Módulo 4.
+### Usa POST /api/integracion/*, que se eliminó en el Módulo 5
+### (los eventos entran por RabbitMQ, DESIGN.md §21.1), y desde S22
+### el CATERING nace PENDIENTE_CONFIRMACION con facturaId null hasta
+### que ms-catering publica calendario.creado (DESIGN.md §21.4).
+### El recorrido de punta a punta se actualiza en la parte P7
+### (colección Postman / newman del sistema).
+###
 ### Correr de arriba abajo, petición por petición, contra base de
 ### datos limpia y `dotnet run --project src/Contratos.WebApi`
 ### corriendo. El orden es parte de lo que se demuestra: no vale

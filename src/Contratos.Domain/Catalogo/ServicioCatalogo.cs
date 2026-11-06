@@ -12,6 +12,10 @@ public sealed class ServicioCatalogo : AggregateRoot
     public Money PrecioVigente { get; private set; }
     public bool Activo { get; private set; }
 
+    // S23: las fija la capa de persistencia, nunca un handler.
+    public DateTimeOffset FechaCreacion { get; private set; }
+    public DateTimeOffset FechaModificacion { get; private set; }
+
     private ServicioCatalogo()
     {
         Nombre = string.Empty;

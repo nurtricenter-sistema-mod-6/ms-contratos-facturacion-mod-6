@@ -84,6 +84,8 @@ public sealed class FacturaConfig : IEntityTypeConfiguration<Factura>
         builder.HasIndex(f => f.PacienteId).HasDatabaseName("ix_facturas_paciente_id");
         builder.HasIndex(f => f.ReferenciaId).HasDatabaseName("ix_facturas_referencia_id");
 
+        Auditoria.Configurar(builder);
+
         builder.Ignore(f => f.DomainEvents);
     }
 }

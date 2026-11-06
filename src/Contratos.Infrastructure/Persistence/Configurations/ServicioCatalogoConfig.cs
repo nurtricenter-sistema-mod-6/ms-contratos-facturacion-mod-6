@@ -48,6 +48,8 @@ public sealed class ServicioCatalogoConfig : IEntityTypeConfiguration<ServicioCa
             .HasFilter("activo = true")
             .HasDatabaseName("ux_servicios_catalogo_tipo_activo");
 
+        Auditoria.Configurar(builder);
+
         builder.Ignore(s => s.DomainEvents);
     }
 }
