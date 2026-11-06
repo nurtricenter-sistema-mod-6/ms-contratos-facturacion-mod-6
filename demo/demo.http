@@ -1,6 +1,6 @@
 ### ============================================================
 ### ms-contratos-facturacion — demo/demo.http
-### Fase 6 (docs/GUIA.md, docs/DESIGN.md §12 y §17).
+### Fase 6 (docs/DESIGN.md §12 y §17).
 ###
 ### Correr de arriba abajo, petición por petición, contra base de
 ### datos limpia y `dotnet run --project src/Contratos.WebApi`
@@ -283,7 +283,7 @@ POST {{baseUrl}}/api/contratos/{{contratoId}}/cancelar
 // Cancelar anula la factura SOLO si está EMITIDA; una factura PAGADA
 // permanece PAGADA porque revertir un cobro exige nota de crédito
 // (DESIGN.md §6 fila C8 y §12.3 Caso B; RN-18). Este es el escenario
-// que docs/INCOHERENCIAS.md INC-5 aclara: es C8, no C6 — C6 vive en
+// que CON-INC-5 (../../INCOHERENCIAS.md) aclara: es C8, no C6 — C6 vive en
 // Factura.MarcarPagada/Anular y aquí nunca se invoca porque la rama
 // condicional ya lo evita.
 GET {{baseUrl}}/api/contratos/{{contratoId}}

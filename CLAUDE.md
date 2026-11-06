@@ -1,54 +1,39 @@
 # ms-contratos-facturacion — Guía de trabajo
 
 Microservicio del sistema NUR-TRICENTER. BC3 — Contratos y Facturación.
-Subdominio genérico. La especificación vinculante son `docs/SISTEMA.md` (copia
-literal del maestro, no se edita aquí) y `docs/DESIGN.md` (este
-microservicio). Ambos mandan sobre el código.
+Subdominio genérico. La especificación de este servicio es `docs/DESIGN.md`; lo transversal lo fija la raíz
+(`../../CLAUDE.md`, `../../REGLAS-MINIMAS.md`).
 
 ## Jerarquía documental
 
-Todo lo que necesitas está bajo `docs/`, en este repositorio. **No hay nada que buscar
-fuera de él:** la guía, la especificación y el maestro se copiaron aquí al montarlo.
+**Antes que esta guía rige `../../CLAUDE.md`** (la guía común del repositorio) junto con
+`../../REGLAS-MINIMAS.md` y el catálogo de eventos de `../../ESTADO-IMPLEMENTACION.md` §5.
+Esta guía describe solo el interior de este microservicio y no puede contradecirlas (G1).
 
 | Archivo | Qué es |
 |---|---|
-| `docs/SISTEMA.md` | El maestro del sistema. Copia literal, no se edita aquí |
-| `docs/DESIGN.md` | La especificación de este microservicio |
-| `docs/GUIA.md` | El procedimiento de las seis fases, con el prompt y la condición de cierre de cada una |
-| `docs/DECISIONES.md` | Las decisiones de proyecto ya cerradas, con lo que se descartó y por qué |
-| `docs/JOSECO-DDD-CORE.md` | La API real del núcleo DDD y sus trampas |
-| `docs/INCOHERENCIAS.md` | Las contradicciones detectadas aquí. Empieza vacío |
+| `docs/DESIGN.md` | La especificación de este microservicio. §21 describe la fase del Módulo 5 (broker, Outbox, Gateway, Consul, JWT) |
+| `docs/SISTEMA.md` | Copia literal del maestro del Módulo 4. Referencia histórica: no se edita, y en lo transversal manda la raíz |
+| `../../INCOHERENCIAS.md` | El registro único de contradicciones de todo el repositorio |
+| `../../odd/tasks/plan-adecuacion.md` | El plan vivo: specs, partes y log de decisiones |
 
-SISTEMA.md manda sobre DESIGN.md, y DESIGN.md manda sobre el código.
-Si algo debe cambiar en un contrato de integración o en una convención
-común, se cambia en SISTEMA.md primero. Nunca al revés.
-
-**Las guías dicen cómo se construye; la especificación dice qué se construye.** Una guía
-no manda sobre `DESIGN.md`: si la contradice, es una incoherencia y se registra.
+`DESIGN.md` manda sobre el código de este servicio. Si el código lo contradice, es una
+incoherencia: se corrige uno de los dos, nunca quedan distintos (G3).
 
 ## Protocolo de incoherencias — PARADA OBLIGATORIA
 
-Si detectas una contradicción entre docs/SISTEMA.md, docs/DESIGN.md y/o el código:
+Si detectas una contradicción entre la raíz (`REGLAS-MINIMAS.md`, el catálogo), `docs/DESIGN.md`
+y/o el código:
 
 1. NO la resuelvas por tu cuenta. NO elijas la opción que te parezca mejor.
 2. NO sigas escribiendo código que dependa del punto en disputa.
-3. Añade una entrada a `docs/INCOHERENCIAS.md` con este formato exacto:
-
-   ### INC-<n> · <título en una línea>
-   - **Detectada en:** <fase / archivo / momento>
-   - **Fuente A dice:** <cita textual + §sección>
-   - **Fuente B dice:** <cita textual + §sección>
-   - **Por qué no puedo continuar:** <qué decisión concreta bloquea>
-   - **Opciones:** A) … B) … C) …
-   - **Mi recomendación y por qué:** <una, con motivo técnico>
-   - **Impacto si se elige mal:** <qué se rompe después>
-   - **Estado:** ABIERTA
-
+3. Añade una entrada a `../../INCOHERENCIAS.md` con el formato de su plantilla, el siguiente
+   `INC-<n>` y el estado ABIERTA.
 4. Dímelo en la respuesta, en la primera línea, empezando por `⚠ INC-<n>`.
 5. Si puedes seguir con otra parte que no dependa de eso, sigue y déjalo
    aislado. Si no, para y espera.
 
-Nunca cambies el estado de una incoherencia. Eso lo hago yo.
+Solo el usuario decide una incoherencia. Cuando lo haga, se anota su decisión en la entrada.
 
 ## Reglas no negociables
 
@@ -80,8 +65,8 @@ Nunca cambies el estado de una incoherencia. Eso lo hago yo.
 
 ## Joseco.DDD.Core
 
-La API real está en `docs/JOSECO-DDD-CORE.md`. Léela antes de usar cualquier
-tipo del paquete. En particular:
+Las trampas de la API real del paquete (resumen; la guía común repite lo esencial en
+`../../CLAUDE.md` §6):
 
 - NO existe `Error.Validation(...)`. Se usa el constructor:
   `new Error(codigo, mensaje, ErrorType.Validation, args)`.
@@ -93,8 +78,7 @@ tipo del paquete. En particular:
   `Guid.NewGuid()` dentro del factory (INC-S2).
 - `IRepository<T>` solo tiene `GetByIdAsync` y `AddAsync`. Lo demás va en
   `IContratoRepository`, `IFacturaRepository`, `IControlAdicionalRepository` e
-  `IServicioCatalogoRepository`, declaradas en **Application** (§14.5, fase 3
-  de `docs/GUIA.md` — INC-1, resuelta con la opción B).
+  `IServicioCatalogoRepository`, declaradas en **Application** (§14.5 — CON-INC-1, resuelta con la opción B).
 - `builder.Ignore(x => x.DomainEvents)` en la configuración de cada agregado.
 - Los agregados lanzan, no devuelven `Result`. No mezcles los dos estilos.
 
@@ -155,10 +139,8 @@ condición** del handler.
 ## Cómo trabajamos
 
 - Fases en orden. Ninguna empieza si la anterior no compila y no pasa tests.
-- **Cada fase tiene su apartado en `docs/GUIA.md`**, con el prompt literal, el reparto
-  `[TÚ]` / `[CC]` y la condición de cierre. Cuando te pida trabajar en una fase, lee ese
-  apartado antes de proponer nada, y al cerrarla recorre su condición de cierre citándola
-  textualmente. No improvises un procedimiento paralelo al que la guía ya escribe.
+- El trabajo actual sigue el plan de adecuación (`../../odd/tasks/plan-adecuacion.md`): cada
+  tarea cita su spec y registra RED/GREEN en el Log.
 - Antes de escribir código de una fase, propón el plan y espera aprobación.
 - Al terminar un bloque: `dotnet build` y `dotnet test`.
 - No ejecutes `git commit` ni `git push`. Prepara el mensaje y para.

@@ -1574,7 +1574,7 @@ No es un agregado: no tiene `IRepository<T>`, no emite eventos y se persiste con
 
 ### 14.5 Repositorios
 
-`IRepository<T>` del núcleo solo define `GetByIdAsync` y `AddAsync`. Toda invariante que cruce agregados exige un método declarado explícitamente en la interfaz específica del microservicio (§12.7 del maestro). **Estas cuatro interfaces se declaran en `Contratos.Application`**, no en `Contratos.Domain`: son el puerto que la fase 3 necesita para las invariantes de orquestación de §6.1, y es Application quien las consume desde los handlers; Infrastructure las implementa sin invertir la flecha de dependencias. Es la resolución de INC-1 (opción B, `docs/INCOHERENCIAS.md`), y coincide con §17 fase 3 paso 2 y con `docs/GUIA.md`:
+`IRepository<T>` del núcleo solo define `GetByIdAsync` y `AddAsync`. Toda invariante que cruce agregados exige un método declarado explícitamente en la interfaz específica del microservicio (§12.7 del maestro). **Estas cuatro interfaces se declaran en `Contratos.Application`**, no en `Contratos.Domain`: son el puerto que la fase 3 necesita para las invariantes de orquestación de §6.1, y es Application quien las consume desde los handlers; Infrastructure las implementa sin invertir la flecha de dependencias. Es la resolución de CON-INC-1 (opción B, `../../INCOHERENCIAS.md`), y coincide con §17 fase 3 paso 2 y con `docs/GUIA.md`:
 
 | Método | Interfaz | Para qué |
 |---|---|---|
