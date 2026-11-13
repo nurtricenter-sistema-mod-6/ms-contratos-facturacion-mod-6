@@ -299,6 +299,20 @@ ni `204`), y los errores comparten un único formato:
 { "codigo": "C3_CATERING_YA_ACTIVO", "mensaje": "El paciente ya tiene un contrato de catering activo y vigente." }
 ```
 
+### Roles por endpoint (REGLAS-MINIMAS S3, S20)
+
+El rol viaja en el claim `rol` del JWT que emite el API Gateway, y el servicio vuelve a validar el token.
+El gateway aplica la misma matriz (`ms-api-gateway/MsApiGateway/matriz-roles.json`) antes de reenviar.
+
+| Método y ruta | Roles |
+|---|---|
+| `GET /api/servicios` | admin, nutricionista, paciente |
+| `POST /api/servicios`, `PUT /api/servicios/{id}/precio`, `DELETE /api/servicios/{id}` | admin |
+| Todos los de `/api/contratos` (crear, listar, obtener, pago, cancelar) | admin |
+| `POST /api/controles/{id}/pago` | admin |
+| `GET /api/pacientes/{pacienteId}/facturas`, `GET /api/pacientes/{pacienteId}/controles` | admin, paciente (la comprobación de pertenencia por `paciente_id` está pendiente, plan P7) |
+| `GET /health` | público (lo consulta Consul) |
+
 ### Catálogo de servicios — `api/servicios` (HU-20)
 
 | Verbo | Ruta | Qué hace |
@@ -333,20 +347,11 @@ Todas las respuestas GET incluyen `fechaCreacion` y `fechaModificacion` en UTC-4
 |---|---|---|
 | `POST` | `/api/controles/{id}/pago` | Paga el control (`RegistrarPagoControlCommand`), **sin cuerpo**: el importe ya está fijado en la factura del control |
 
-### Integración entrante — `api/integracion`
+### Integración entrante
 
-Los tres reciben exactamente el contrato de evento de §9 del maestro y son
-**idempotentes**:
-
-| Verbo | Ruta | Origen | Idempotencia |
-|---|---|---|---|
-| `POST` | `/api/integracion/paciente-registrado` | BC1 → BC3 | Operación absoluta (upsert por `pacienteId`) |
-| `POST` | `/api/integracion/plan-asignado` | BC2 → BC3 | Operación absoluta (upsert por `pacienteId` + `planId`) |
-| `POST` | `/api/integracion/evaluacion-registrada` | BC1 → BC3, implementa HU-24 | Detección explícita por `evaluacionId` (C10) + índice único en base de datos |
-
-Los tres devuelven `200` incluso cuando no producen ningún efecto (reproceso,
-o —en el tercero— una evaluación que RN-06 decide no cobrar): BC3 no puede
-rechazar por decisión comercial propia un hecho ya ocurrido en otro contexto.
+El servicio no expone endpoints HTTP de integración (REGLAS-MINIMAS A4): los hechos de otros
+contextos llegan por RabbitMQ a la cola `ms-contratos.eventos` (ver §7), con inbox atómico e
+idempotencia por `message_id`.
 
 ## 7. Eventos de integración
 
