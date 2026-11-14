@@ -20,7 +20,7 @@ public sealed class ServiciosController(ISender sender) : ControllerBase
     public async Task<IActionResult> Crear([FromBody] CrearServicioCatalogoCommand command, CancellationToken ct)
     {
         var servicioId = await sender.Send(command, ct);
-        return Ok(servicioId);
+        return Ok(await sender.Send(new GetServicioByIdQuery(servicioId), ct)); // S27
     }
 
     [HttpGet]
@@ -35,16 +35,16 @@ public sealed class ServiciosController(ISender sender) : ControllerBase
     public async Task<IActionResult> ActualizarPrecio(Guid id, [FromBody] ActualizarPrecioBody body, CancellationToken ct)
     {
         await sender.Send(new ActualizarPrecioCommand(id, body.Precio, body.Moneda), ct);
-        return Ok();
+        return Ok(await sender.Send(new GetServicioByIdQuery(id), ct)); // S27
     }
 
-    // Desactiva, no borra — es idempotente (§11.1).
+    // Desactiva, no borra — es idempotente (§11.1). S27: devuelve el servicio inactivo.
     [HttpDelete("{id}")]
     [Authorize(Roles = "admin")]
     public async Task<IActionResult> Desactivar(Guid id, CancellationToken ct)
     {
         await sender.Send(new DesactivarServicioCommand(id), ct);
-        return Ok();
+        return Ok(await sender.Send(new GetServicioByIdQuery(id), ct));
     }
 }
 

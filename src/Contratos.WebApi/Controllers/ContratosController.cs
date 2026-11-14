@@ -12,27 +12,29 @@ namespace Contratos.WebApi.Controllers;
 [ApiController]
 [Authorize(Roles = "admin")]
 [Route("api/contratos")]
+// S27 (REGLAS-MINIMAS A5): toda escritura responde 200 con el contrato tal como
+// lo devuelve GET /api/contratos/{id}.
 public sealed class ContratosController(ISender sender) : ControllerBase
 {
     [HttpPost]
     public async Task<IActionResult> Contratar([FromBody] ContratarServicioCommand command, CancellationToken ct)
     {
         var resultado = await sender.Send(command, ct);
-        return Ok(resultado);
+        return Ok(await sender.Send(new GetContratoByIdQuery(resultado.ContratoId), ct));
     }
 
     [HttpPost("{id}/pago")]
     public async Task<IActionResult> RegistrarPago(Guid id, [FromBody] RegistrarPagoBody body, CancellationToken ct)
     {
         await sender.Send(new RegistrarPagoCommand(id, body.Monto, body.Moneda, body.Referencia), ct);
-        return Ok();
+        return Ok(await sender.Send(new GetContratoByIdQuery(id), ct));
     }
 
     [HttpPost("{id}/cancelar")]
     public async Task<IActionResult> Cancelar(Guid id, CancellationToken ct)
     {
         await sender.Send(new CancelarContratoCommand(id), ct);
-        return Ok();
+        return Ok(await sender.Send(new GetContratoByIdQuery(id), ct));
     }
 
     [HttpGet]

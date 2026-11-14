@@ -1,6 +1,9 @@
-@Contratos.WebApi_HostAddress = http://localhost:5260
+@Contratos.WebApi_HostAddress = http://localhost:5030
 
-GET {{Contratos.WebApi_HostAddress}}/weatherforecast/
+### /health es anónimo: base y broker, JSON común (H2), 200 o 503
+GET {{Contratos.WebApi_HostAddress}}/health
 Accept: application/json
 
-###
+### Sin token: 401 NO_AUTENTICADO (la demo completa está en demo/demo.http)
+GET {{Contratos.WebApi_HostAddress}}/api/servicios
+Accept: application/json

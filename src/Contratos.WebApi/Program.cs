@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Security.Claims;
+using System.Text;
 using System.Text.Json.Serialization;
 using Contratos.Application.Configuration;
 using Contratos.Application.Contratos.ContratarServicio;
@@ -8,10 +9,13 @@ using Contratos.Infrastructure.Persistence;
 using Contratos.Infrastructure.Persistence.Repositories;
 using Contratos.Infrastructure.Tareas;
 using Contratos.WebApi.Middleware;
+using Contratos.WebApi.Salud;
 using Contratos.WebApi.ServiceDiscovery;
 using Joseco.DDD.Core.Abstractions;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -93,38 +97,66 @@ builder.Services
             NameClaimType = "name",
             ClockSkew = TimeSpan.FromSeconds(30),
         };
-        // DESIGN.md §13.4 (S19): 401 y 403 también responden {codigo, mensaje}.
+        // DESIGN.md §13.4 (S19, S27): 401 y 403 también responden {codigo, mensaje}
+        // con el catálogo común.
         options.Events = new JwtBearerEvents
         {
+            // S8 (REGLAS-MINIMAS, L50 #17): un token con más de un rol no tiene ninguno,
+            // así todo endpoint con roles responde 403, igual que el gateway.
+            OnTokenValidated = context =>
+            {
+                if (context.Principal?.Identity is ClaimsIdentity identidad)
+                {
+                    var roles = identidad.FindAll("rol").ToList();
+                    if (roles.Count > 1)
+                        roles.ForEach(identidad.RemoveClaim);
+                }
+                return Task.CompletedTask;
+            },
             OnChallenge = async context =>
             {
                 context.HandleResponse();
-                await RespuestasDeError.EscribirAsync(context.Response, StatusCodes.Status401Unauthorized,
-                    "NO_AUTENTICADO", "Se requiere un token válido emitido por el API Gateway.");
+                await RespuestasDeError.EscribirAsync(context.Response, ErroresGenericos.NoAutenticado);
             },
-            OnForbidden = context => RespuestasDeError.EscribirAsync(context.Response, StatusCodes.Status403Forbidden,
-                "ACCESO_DENEGADO", "El rol del usuario no permite esta operación."),
+            OnForbidden = context => RespuestasDeError.EscribirAsync(context.Response, ErroresGenericos.AccesoDenegado),
         };
     });
 
-// DESIGN.md §13.4 (S19): un cuerpo, query o valor de ruta que no se puede
-// leer responde 400 {codigo, mensaje}, no un ProblemDetails.
+// DESIGN.md §13.4 (S19, S27): un cuerpo, query o valor de ruta que no se puede
+// leer responde 400 {codigo, mensaje}, no un ProblemDetails. Un id de ruta o de
+// query mal formado es ID_INVALIDO; un campo del cuerpo, SOLICITUD_INVALIDA.
+// SuppressMapClientErrors: los 4xx sin cuerpo del framework (415) los escribe
+// UseStatusCodePages con el catálogo común, no un ProblemDetails.
 builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options =>
+{
+    options.SuppressMapClientErrors = true;
     options.InvalidModelStateResponseFactory = context =>
     {
-        var detalle = context.ModelState
-            .Where(e => e.Value?.Errors.Count > 0)
-            .Select(e => e.Key)
-            .FirstOrDefault();
-        var mensaje = string.IsNullOrEmpty(detalle)
-            ? "La solicitud no es válida."
-            : $"El campo '{detalle}' no tiene un valor válido.";
-        return new Microsoft.AspNetCore.Mvc.BadRequestObjectResult(new { codigo = "SOLICITUD_INVALIDA", mensaje });
-    });
-builder.Services.AddAuthorization();
+        var claves = context.ModelState.Where(e => e.Value?.Errors.Count > 0).Select(e => e.Key).ToList();
+        var idMalFormado = claves.FirstOrDefault(clave => context.ActionDescriptor.Parameters
+            .Any(p => p.Name == clave && (p.ParameterType == typeof(Guid) || p.ParameterType == typeof(Guid?))));
+        if (idMalFormado is not null)
+            return RespuestasDeError.ComoResultado(ErroresGenericos.IdInvalido(idMalFormado));
+
+        // El lector JSON informa el campo como "$.campo"; se prefiere a la clave del parámetro.
+        var campo = claves.FirstOrDefault(c => c.StartsWith("$.", StringComparison.Ordinal))?[2..]
+            ?? claves.FirstOrDefault(c => c != "$" && !c.StartsWith('$'));
+        return RespuestasDeError.ComoResultado(string.IsNullOrEmpty(campo)
+            ? ErroresGenericos.SolicitudInvalida
+            : ErroresGenericos.CampoInvalido(campo));
+    };
+});
+
+// S8 (REGLAS-MINIMAS): todo endpoint exige autenticación salvo que se declare
+// anónimo (solo /health).
+builder.Services.AddAuthorization(options =>
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 // Service Discovery: se registra en Consul con health check a GET /health.
-builder.Services.AddHealthChecks().AddDbContextCheck<ContratosDbContext>();
+// H2 (REGLAS-MINIMAS): la base y el broker, con el JSON común de RespuestaSalud.
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<ContratosDbContext>(RespuestaSalud.BaseDeDatos)
+    .AddCheck<RabbitMqHealthCheck>(RespuestaSalud.Broker, timeout: TimeSpan.FromSeconds(3));
 builder.Services.RegisterServiceToServiceDiscovery(builder.Configuration);
 
 var app = builder.Build();
@@ -148,19 +180,13 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Database:Migr
 // una sola vez (§12.1 del maestro, S19).
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// S19: los errores del framework sin cuerpo (ruta inexistente, método no
-// permitido) también responden {codigo, mensaje}.
-app.UseStatusCodePages(async context =>
+// S19, S27: los errores del framework sin cuerpo (path inexistente, método no
+// permitido, tipo de contenido) también responden {codigo, mensaje} del catálogo.
+app.UseStatusCodePages(context =>
 {
     var response = context.HttpContext.Response;
-    var (codigo, mensaje) = response.StatusCode switch
-    {
-        StatusCodes.Status404NotFound => ("RECURSO_NO_ENCONTRADO", "El recurso solicitado no existe."),
-        StatusCodes.Status405MethodNotAllowed => ("METODO_NO_PERMITIDO", "El método HTTP no está permitido en este recurso."),
-        StatusCodes.Status415UnsupportedMediaType => ("SOLICITUD_INVALIDA", "El tipo de contenido de la solicitud no es válido."),
-        _ => ("SOLICITUD_INVALIDA", "La solicitud no es válida."),
-    };
-    await RespuestasDeError.EscribirAsync(response, response.StatusCode, codigo, mensaje);
+    var error = ErroresGenericos.PorStatus(response.StatusCode);
+    return RespuestasDeError.EscribirAsync(response, response.StatusCode, error.Codigo, error.Mensaje);
 });
 
 app.UseHttpsRedirection();
@@ -168,7 +194,8 @@ app.UseHttpsRedirection();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health", new HealthCheckOptions { ResponseWriter = RespuestaSalud.EscribirAsync })
+    .AllowAnonymous();
 app.MapControllers();
 
 app.Run();

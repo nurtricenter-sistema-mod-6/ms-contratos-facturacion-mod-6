@@ -292,8 +292,17 @@ solo — viven en `Contratos.Application`.
 ## 6. Endpoints de la API
 
 Controllers finos que arman el command o la query y lo envían por MediatR.
-Convención de toda la API: **todo happy path responde `200 OK`** (sin `201`
-ni `204`), y los errores comparten un único formato:
+Convención de toda la API (S27, `../../REGLAS-MINIMAS.md` A5 y D2.1):
+
+- **Todo happy path responde `200 OK` con cuerpo JSON** (sin `201` ni `204`). Una creación o un comando devuelven
+  el recurso tal como lo devuelve su lectura: `ServicioDto`, `ContratoDetalleDto` o `ControlDto`.
+- Un id mal formado o vacío es 400 `ID_INVALIDO`; un id bien formado que no existe es 400 con el código de su
+  entidad (`CONTRATO_NO_ENCONTRADO`); **404 solo para un path que no existe**.
+- Los casos genéricos (413, 415, concurrencia, base caída, error interno) usan el catálogo común de
+  `docs/DESIGN.md` §13.4.
+- Todo endpoint exige token salvo `/health`, y un token con más de un `rol` no tiene ninguno (403).
+
+Los errores comparten un único formato:
 
 ```json
 { "codigo": "C3_CATERING_YA_ACTIVO", "mensaje": "El paciente ya tiene un contrato de catering activo y vigente." }
@@ -311,7 +320,7 @@ El gateway aplica la misma matriz (`ms-api-gateway/MsApiGateway/matriz-roles.jso
 | Todos los de `/api/contratos` (crear, listar, obtener, pago, cancelar) | admin |
 | `POST /api/controles/{id}/pago` | admin |
 | `GET /api/pacientes/{pacienteId}/facturas`, `GET /api/pacientes/{pacienteId}/controles` | admin, paciente (con rol `paciente`, solo el propio: claim `paciente_id`; si no, 403 `ACCESO_DENEGADO`) |
-| `GET /health` | público (lo consulta Consul) |
+| `GET /health` | público (lo consulta Consul): `{"estado":"DISPONIBLE","componentes":[{"nombre":"baseDeDatos",…},{"nombre":"broker",…}]}`, 200 o 503 |
 
 ### Catálogo de servicios — `api/servicios` (HU-20)
 

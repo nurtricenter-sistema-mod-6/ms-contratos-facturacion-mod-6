@@ -10,7 +10,7 @@ public sealed record ServicioCatalogoId
 
     public static ServicioCatalogoId From(Guid value)
     {
-        TypedIdValidator.ValidarNoVacio(value);
+        TypedIdValidator.ValidarNoVacio(value, "servicioId");
         return new ServicioCatalogoId(value);
     }
 }
@@ -25,7 +25,7 @@ public sealed record ContratoId
 
     public static ContratoId From(Guid value)
     {
-        TypedIdValidator.ValidarNoVacio(value);
+        TypedIdValidator.ValidarNoVacio(value, "contratoId");
         return new ContratoId(value);
     }
 }
@@ -40,7 +40,7 @@ public sealed record FacturaId
 
     public static FacturaId From(Guid value)
     {
-        TypedIdValidator.ValidarNoVacio(value);
+        TypedIdValidator.ValidarNoVacio(value, "facturaId");
         return new FacturaId(value);
     }
 }
@@ -55,7 +55,7 @@ public sealed record LineaFacturaId
 
     public static LineaFacturaId From(Guid value)
     {
-        TypedIdValidator.ValidarNoVacio(value);
+        TypedIdValidator.ValidarNoVacio(value, "lineaFacturaId");
         return new LineaFacturaId(value);
     }
 }
@@ -70,7 +70,7 @@ public sealed record ControlId
 
     public static ControlId From(Guid value)
     {
-        TypedIdValidator.ValidarNoVacio(value);
+        TypedIdValidator.ValidarNoVacio(value, "controlId");
         return new ControlId(value);
     }
 }
@@ -83,7 +83,7 @@ public sealed record PacienteId
 
     public static PacienteId From(Guid value)
     {
-        TypedIdValidator.ValidarNoVacio(value);
+        TypedIdValidator.ValidarNoVacio(value, "pacienteId");
         return new PacienteId(value);
     }
 }
@@ -96,7 +96,7 @@ public sealed record EvaluacionId
 
     public static EvaluacionId From(Guid value)
     {
-        TypedIdValidator.ValidarNoVacio(value);
+        TypedIdValidator.ValidarNoVacio(value, "evaluacionId");
         return new EvaluacionId(value);
     }
 }

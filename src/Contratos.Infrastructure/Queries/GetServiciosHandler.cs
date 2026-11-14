@@ -1,5 +1,6 @@
 ﻿using Contratos.Application.Configuration;
 using Contratos.Application.Queries;
+using Contratos.Domain.Catalogo;
 using Contratos.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -16,6 +17,13 @@ public sealed class GetServiciosHandler(ContratosDbContext dbContext)
         if (request.SoloActivos == true)
             query = query.Where(s => s.Activo);
 
+        return await ProyectarAsync(query, cancellationToken);
+    }
+
+    // Una sola proyección para la lista y para la lectura por id (S27: la escritura
+    // devuelve el servicio tal como lo devuelve su lectura).
+    internal static async Task<List<ServicioDto>> ProyectarAsync(IQueryable<ServicioCatalogo> query, CancellationToken cancellationToken)
+    {
         // §12.5 del maestro: ".Value" sobre un id tipado con HasConversion no se
         // traduce dentro de la expresión — se proyecta el id tipado completo y
         // se extrae el Guid en memoria, después de materializar.

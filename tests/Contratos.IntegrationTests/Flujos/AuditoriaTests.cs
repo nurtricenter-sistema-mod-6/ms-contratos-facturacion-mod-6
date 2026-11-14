@@ -26,7 +26,8 @@ public sealed class AuditoriaTests(ContratosWebApplicationFactory factory) : ICl
             var creado = await _client.PostAsJsonAsync("/api/servicios",
                 new { tipo = "EVALUACION", nombre = "Evaluación de auditoría", precio = 200m, moneda = "BOB" });
             creado.EnsureSuccessStatusCode();
-            servicioId = await creado.Content.ReadFromJsonAsync<Guid>();
+            // S27: la creación devuelve el servicio completo, no un Guid suelto.
+            servicioId = (await creado.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("servicioId").GetGuid();
 
             factory.Reloj.Ahora = modificacion;
             var actualizado = await _client.PutAsJsonAsync($"/api/servicios/{servicioId}/precio", new { precio = 250m, moneda = "BOB" });

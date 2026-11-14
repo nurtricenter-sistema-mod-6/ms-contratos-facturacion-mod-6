@@ -627,7 +627,7 @@ Prefijo `C`, numeración estable y no reutilizable (§0.2 y §15 del maestro). P
 | **C19** | `LineaFactura` exige concepto y `Cantidad > 0`; su `Subtotal` **se calcula** y no se recibe ni se persiste. | Entidad `LineaFactura` — **Domain** | RN-25 | `C19_LINEA_CONCEPTO_REQUERIDO`, `C19_LINEA_CANTIDAD_INVALIDA` · `Validation` · 400 |
 | **C20** | `Pago` exige `Monto > 0`; una referencia nula se normaliza a cadena vacía, nunca a `null`. | VO `Pago` — **Domain** | RN-18 | `C20_PAGO_MONTO_INVALIDO` · `Validation` · 400 |
 | **C21** | `ControlAdicional` nace con `Cobro > 0` y sin pagar, y **se paga una sola vez**. | Agregado `ControlAdicional` — **Domain** | RN-06, RN-18 | `C21_CONTROL_COBRO_INVALIDO` · `Validation` · 400 · `C21_CONTROL_YA_PAGADO` · `Conflict` · 409 |
-| **C22** | Ningún identificador tipado admite `Guid.Empty`. | VOs de ID — **Domain** | — | `ID_VACIO` · `Validation` · 400 |
+| **C22** | Ningún identificador tipado admite `Guid.Empty`. | VOs de ID — **Domain** | — | `ID_INVALIDO` · `Validation` · 400 |
 | **C23** | **Saga de contratación de catering** (S22): el catering nace `PENDIENTE_CONFIRMACION` y solo por `ContratarCatering`; se **confirma** (→ `ACTIVO`) o se **anula** (→ `ANULADO`) una sola vez y solo desde `PENDIENTE_CONFIRMACION`. | Agregado `Contrato` — **Domain** | RN-05, RN-19 | `C23_CATERING_REQUIERE_CONFIRMACION`, `C23_SERVICIO_NO_ES_CATERING` · `Validation` · 400 · `C23_CONTRATO_NO_CONFIRMABLE`, `C23_CONTRATO_NO_ANULABLE` · `Conflict` · 409 |
 
 ### 6.1 Invariantes de orquestación: las que el agregado no garantiza
@@ -1087,7 +1087,7 @@ Recordatorio de §12.8 del maestro: el `record` en `Application`, el `IRequestHa
 
 ## 11. API REST
 
-Convenciones de §12.10 del maestro: controllers **finos** que arman el command o la query y lo envían por MediatR; rutas en plural y minúsculas; **todo happy path devuelve `200 OK`, incluidos los POST de creación** —no se usan `201 Created` ni `204 NoContent`—; los errores los traduce el middleware una sola vez a partir del `Error.Type`. Cuerpos en camelCase, enums como string en mayúsculas, `DateOnly` como `YYYY-MM-DD` (§12.11 del maestro). No hay CORS configurado.
+Convenciones de §12.10 del maestro: controllers **finos** que arman el command o la query y lo envían por MediatR; rutas en plural y minúsculas; **todo happy path devuelve `200 OK` con cuerpo JSON, incluidos los POST de creación** —no se usan `201 Created` ni `204 NoContent`—, y **toda escritura (creación o comando) devuelve el recurso tal como lo devuelve su lectura** (S27, REGLAS-MINIMAS A5); los errores los traduce el middleware una sola vez a partir del `Error.Type`. Cuerpos en camelCase, enums como string en mayúsculas, `DateOnly` como `YYYY-MM-DD` (§12.11 del maestro). No hay CORS configurado.
 
 **Formato del cuerpo de error, único para toda la API:**
 
@@ -1098,16 +1098,16 @@ Convenciones de §12.10 del maestro: controllers **finos** que arman el command 
 Lo produce `ExceptionHandlingMiddleware`, que **captura `DomainException` y, como única excepción documentada, `ArgumentException` → 400**, y mapea `Error.Type` según §12.1 del maestro:
 
 > **Y `ArgumentException` → 400** (§12.1 del maestro, INC-S2). Es la **única** excepción nativa que el middleware traduce, y existe por una razón concreta: `Joseco.DDD.Core.Abstractions.Entity(Guid id)` lanza `ArgumentException` con `Guid.Empty` y el paquete no se puede modificar. Sin esa rama, un identificador vacío sale como **HTTP 500 sin cuerpo**. No es una licencia para dejar de lanzar `DomainException` desde el código propio: §12.1.1 del maestro exige `TryParse` en toda conversión, precisamente para que esta rama nunca tenga que actuar sobre código nuestro.
- `Validation` y `Failure` → 400, `NotFound` → 404, `Conflict` → 409, `Problem` → 422. Cualquier otra excepción cae al manejo por defecto de ASP.NET Core y **no** sale con este formato: no hay catch-all.
+ `Validation`, `Failure` y `NotFound` → 400 (S27: un id bien formado que no existe es un error de negocio; el 404 queda solo para un path inexistente), `Conflict` y `Problem` → 409. El resto de los casos (413, 415, concurrencia, base caída, bug) sale con el catálogo genérico de §13.4. La autenticación es la política por defecto (`FallbackPolicy`, S8): solo `/health` es anónimo, y un token con más de un `rol` no tiene ninguno (403).
 
 ### 11.1 Catálogo de servicios — `api/servicios` (HU-20)
 
 | Verbo | Ruta | Cuerpo | Respuesta | HTTP posibles |
 |---|---|---|---|---|
-| `POST` | `/api/servicios` | `{ "tipo": "CATERING", "nombre": "Catering de plan alimenticio", "precio": 4500.00, "moneda": "BOB" }` | `"3f2a…"` — guid del servicio | **200** · 400 `C15_SERVICIO_NOMBRE_REQUERIDO`, `C18_MONEY_MONTO_NEGATIVO`, `C18_MONEY_MONEDA_INVALIDA` · 409 `C15_SERVICIO_TIPO_YA_ACTIVO` |
+| `POST` | `/api/servicios` | `{ "tipo": "CATERING", "nombre": "Catering de plan alimenticio", "precio": 4500.00, "moneda": "BOB" }` | `ServicioDto` | **200** · 400 `C15_SERVICIO_NOMBRE_REQUERIDO`, `C18_MONEY_MONTO_NEGATIVO`, `C18_MONEY_MONEDA_INVALIDA` · 409 `C15_SERVICIO_TIPO_YA_ACTIVO` |
 | `GET` | `/api/servicios?activos=true` | — | `ServicioDto[]` | **200** |
-| `PUT` | `/api/servicios/{id}/precio` | `{ "precio": 4950.00, "moneda": "BOB" }` | vacío | **200** · 400 `C18_*` · 404 `SERVICIO_NO_ENCONTRADO` · 409 `C15_SERVICIO_CATALOGO_INACTIVO` |
-| `DELETE` | `/api/servicios/{id}` | — | vacío | **200** · 404 `SERVICIO_NO_ENCONTRADO` |
+| `PUT` | `/api/servicios/{id}/precio` | `{ "precio": 4950.00, "moneda": "BOB" }` | `ServicioDto` | **200** · 400 `C18_*`, `SERVICIO_NO_ENCONTRADO` · 409 `C15_SERVICIO_CATALOGO_INACTIVO` |
+| `DELETE` | `/api/servicios/{id}` | — | `ServicioDto` (con `activo: false`) | **200** · 400 `SERVICIO_NO_ENCONTRADO` |
 
 `DELETE` **desactiva, no borra**: los contratos ya emitidos conservan su copia del servicio y el histórico del catálogo no se pierde. Es idempotente. El servicio desactivado sigue apareciendo en `GET /api/servicios` sin filtro, con `activo: false`.
 
@@ -1115,11 +1115,11 @@ Lo produce `ExceptionHandlingMiddleware`, que **captura `DomainException` y, com
 
 | Verbo | Ruta | Cuerpo | Respuesta | HTTP posibles |
 |---|---|---|---|---|
-| `POST` | `/api/contratos` | `{ "pacienteId": "…", "tipoServicio": "CATERING", "fechaInicio": null }` | `{ "contratoId": "…", "facturaId": "…" }` | **200** · 400 `C1_PACIENTE_DESCONOCIDO`, `C2_SIN_PLAN_ACTIVO`, `C4_DURACION_INVALIDA`, `C9_SERVICIO_INACTIVO`, `CATALOGO_MAL_CONFIGURADO` · 409 `C3_CATERING_YA_ACTIVO`, `C12_CONTRATO_NO_COMPLETABLE` |
-| `POST` | `/api/contratos/{id}/pago` | `{ "monto": 5085.00, "moneda": "BOB", "referencia": "REC-0001" }` | vacío | **200** · 400 `C13_PAGO_NO_COINCIDE_CON_TOTAL`, `C20_PAGO_MONTO_INVALIDO`, `FACTURA_NO_ENCONTRADA` · 404 `CONTRATO_NO_ENCONTRADO` · 409 `C6_ESTADO_FACTURA_INVALIDO`, `C13_PAGO_YA_REGISTRADO`, `C14_CONTRATO_ESTADO_INVALIDO` |
-| `POST` | `/api/contratos/{id}/cancelar` | — | vacío | **200** · 400 `FACTURA_NO_ENCONTRADA` · 404 `CONTRATO_NO_ENCONTRADO` · 409 `C14_CONTRATO_NO_CANCELABLE` |
+| `POST` | `/api/contratos` | `{ "pacienteId": "…", "tipoServicio": "CATERING", "fechaInicio": null }` | `ContratoDetalleDto` | **200** · 400 `C1_PACIENTE_DESCONOCIDO`, `C2_SIN_PLAN_ACTIVO`, `C4_DURACION_INVALIDA`, `C9_SERVICIO_INACTIVO`, `CATALOGO_MAL_CONFIGURADO` · 409 `C3_CATERING_YA_ACTIVO`, `C12_CONTRATO_NO_COMPLETABLE` |
+| `POST` | `/api/contratos/{id}/pago` | `{ "monto": 5085.00, "moneda": "BOB", "referencia": "REC-0001" }` | `ContratoDetalleDto` | **200** · 400 `C13_PAGO_NO_COINCIDE_CON_TOTAL`, `C20_PAGO_MONTO_INVALIDO`, `FACTURA_NO_ENCONTRADA`, `CONTRATO_NO_ENCONTRADO` · 409 `C6_ESTADO_FACTURA_INVALIDO`, `C13_PAGO_YA_REGISTRADO`, `C14_CONTRATO_ESTADO_INVALIDO` |
+| `POST` | `/api/contratos/{id}/cancelar` | — | `ContratoDetalleDto` | **200** · 400 `FACTURA_NO_ENCONTRADA`, `CONTRATO_NO_ENCONTRADO` · 409 `C14_CONTRATO_NO_CANCELABLE` |
 | `GET` | `/api/contratos?desde=2026-09-01&hasta=2026-09-30&estado=ACTIVO` | — | `ContratoResumenDto[]` | **200** |
-| `GET` | `/api/contratos/{id}` | — | `ContratoDetalleDto` | **200** · 400 `FACTURA_NO_ENCONTRADA` · 404 `CONTRATO_NO_ENCONTRADO` |
+| `GET` | `/api/contratos/{id}` | — | `ContratoDetalleDto` | **200** · 400 `FACTURA_NO_ENCONTRADA`, `CONTRATO_NO_ENCONTRADO` |
 
 `fechaInicio` es opcional y **se ignora para `CATERING`** (C4). Para `EVALUACION` y `ASESORAMIENTO`, ausente significa hoy.
 
@@ -1131,7 +1131,7 @@ El `estado` del query string se contrasta contra el **estado derivado**, no cont
 |---|---|---|---|---|
 | `GET` | `/api/pacientes/{pacienteId}/facturas` | — | `FacturaDto[]` | **200** (lista vacía si no tiene) · 403 `ACCESO_DENEGADO` |
 | `GET` | `/api/pacientes/{pacienteId}/controles` | — | `ControlDto[]` | **200** (lista vacía si no tiene) · 403 `ACCESO_DENEGADO` |
-| `POST` | `/api/controles/{id}/pago` | — (sin cuerpo) | vacío | **200** · 400 `FACTURA_NO_ENCONTRADA` · 404 `CONTROL_NO_ENCONTRADO` · 409 `C6_ESTADO_FACTURA_INVALIDO`, `C21_CONTROL_YA_PAGADO` |
+| `POST` | `/api/controles/{id}/pago` | — (sin cuerpo) | `ControlDto` | **200** · 400 `FACTURA_NO_ENCONTRADA`, `CONTROL_NO_ENCONTRADO` · 409 `C6_ESTADO_FACTURA_INVALIDO`, `C21_CONTROL_YA_PAGADO` |
 
 Los dos `GET` devuelven **lista vacía y 200**, nunca 404: la ausencia de facturas o controles es una respuesta legítima sobre un paciente que existe, no un recurso inexistente.
 
@@ -1147,9 +1147,9 @@ Los tres endpoints que §10 del maestro asigna a `ms-contratos-facturacion`. El 
 
 | Verbo | Ruta | Cuerpo | Respuesta | HTTP posibles |
 |---|---|---|---|---|
-| `POST` | `/api/integracion/paciente-registrado` | `{ "pacienteId", "nombre", "nroIdentificacion", "contacto": { "telefono", "email", "direccion" } }` (§9.1) | vacío | **200**, también al reprocesar · 400 `ID_VACIO` |
-| `POST` | `/api/integracion/plan-asignado` | `{ "planId", "pacienteId", "fechaInicio", "duracionDias", "detalle": [ … ] }` con los tres niveles completos (§9.6) | vacío | **200**, también al reprocesar · 400 `ID_VACIO` |
-| `POST` | `/api/integracion/evaluacion-registrada` | `{ "pacienteId", "evaluacionId", "fecha", "tipo" }` (§9.5) | vacío | **200**, genere o no cobro, y también al reprocesar · 400 `ID_VACIO`, `CATALOGO_MAL_CONFIGURADO` |
+| `POST` | `/api/integracion/paciente-registrado` | `{ "pacienteId", "nombre", "nroIdentificacion", "contacto": { "telefono", "email", "direccion" } }` (§9.1) | vacío | **200**, también al reprocesar · 400 `ID_INVALIDO` |
+| `POST` | `/api/integracion/plan-asignado` | `{ "planId", "pacienteId", "fechaInicio", "duracionDias", "detalle": [ … ] }` con los tres niveles completos (§9.6) | vacío | **200**, también al reprocesar · 400 `ID_INVALIDO` |
+| `POST` | `/api/integracion/evaluacion-registrada` | `{ "pacienteId", "evaluacionId", "fecha", "tipo" }` (§9.5) | vacío | **200**, genere o no cobro, y también al reprocesar · 400 `ID_INVALIDO`, `CATALOGO_MAL_CONFIGURADO` |
 
 **Los tres devuelven 200 cuando no producen ningún efecto.** Es una decisión de diseño, no una omisión: BC3 no puede rechazar un hecho ya ocurrido en otro contexto por una decisión comercial propia, y un bus real reintentaría indefinidamente ante un 4xx. El único caso en que `evaluacion-registrada` falla es el catálogo mal configurado, que es un problema interno de BC3.
 
@@ -1374,9 +1374,9 @@ C5, C7, C8 y C10 **no tienen error**: C5 es una garantía estructural que se rom
 
 | Código | Mensaje | `ErrorType` | HTTP | Dónde se lanza | Invariante |
 |---|---|---|---|---|---|
-| `CONTRATO_NO_ENCONTRADO` | «No existe un contrato con el identificador indicado.» | `NotFound` | 404 | `RegistrarPagoCommandHandler`, `CancelarContratoCommandHandler`, `GetContratoByIdHandler` | — |
-| `CONTROL_NO_ENCONTRADO` | «No existe un control adicional con el identificador indicado.» | `NotFound` | 404 | `RegistrarPagoControlCommandHandler` | — |
-| `SERVICIO_NO_ENCONTRADO` | «No existe un servicio del catálogo con el identificador indicado.» | `NotFound` | 404 | `ActualizarPrecioCommandHandler`, `DesactivarServicioCommandHandler` | — |
+| `CONTRATO_NO_ENCONTRADO` | «No existe un contrato con el identificador indicado.» | `NotFound` | 400 | `RegistrarPagoCommandHandler`, `CancelarContratoCommandHandler`, `GetContratoByIdHandler` | — |
+| `CONTROL_NO_ENCONTRADO` | «No existe un control adicional con el identificador indicado.» | `NotFound` | 400 | `RegistrarPagoControlCommandHandler` | — |
+| `SERVICIO_NO_ENCONTRADO` | «No existe un servicio del catálogo con el identificador indicado.» | `NotFound` | 400 | `ActualizarPrecioCommandHandler`, `DesactivarServicioCommandHandler`, `GetServicioByIdHandler` | — |
 | `FACTURA_NO_ENCONTRADA` | «No aparece la factura referenciada por este contrato o control; esto no debería ocurrir.» | `Failure` | 400 | Handlers de pago, cancelación y detalle | — |
 | `CATALOGO_MAL_CONFIGURADO` | «El catálogo no tiene configurado un servicio activo para este tipo. Contacte al administrador.» | `Failure` | 400 | `ContratarServicioCommandHandler`, `ProcesarEvaluacionRegistradaCommandHandler` | — |
 | `PACIENTE_SIN_REPLICA` | «El paciente no está en la réplica PacienteConocido al publicar el evento de integración; esto no debería ocurrir.» | `Failure` | 400 | `PublicarServicioContratadoHandler` | C16 |
@@ -1385,33 +1385,37 @@ C5, C7, C8 y C10 **no tienen error**: C5 es una garantía estructural que se rom
 
 | Código | Mensaje | `ErrorType` | HTTP | Dónde se lanza | Invariante |
 |---|---|---|---|---|---|
-| `ID_VACIO` | «El identificador no puede estar vacío.» | `Validation` | 400 | `TypedIdValidator.ValidarNoVacio`, invocado desde todo `*.From(Guid)` | C22 |
+| `ID_INVALIDO` | «El identificador '{campo}' no tiene un formato válido.» (catálogo genérico, S27) | `Validation` | 400 | `TypedIdValidator.ValidarNoVacio`, invocado desde todo `*.From(Guid)` con el nombre del campo | C22 |
 
 Los demás errores de VO —`C17_*`, `C18_*`, `C19_*`, `C20_*` y `C15_SERVICIO_NOMBRE_REQUERIDO` cuando lo lanza `Servicio`— están en §13.1 junto a su invariante, porque cada uno implementa una invariante numerada y separarlos rompería la lectura de la tabla.
 
 ### 13.4 Errores HTTP y de infraestructura (S19)
 
-Todo error responde el mismo cuerpo `{ "codigo": "...", "mensaje": "..." }` (REGLAS-MINIMAS D2) y **ninguna entrada realista del cliente produce un 500**. Lo escribe un único `RespuestasDeError`, usado por `ExceptionHandlingMiddleware`, los eventos de `JwtBearer`, `InvalidModelStateResponseFactory` y `UseStatusCodePages`. Lo prueba el flujo F6-Errores.
+Todo error responde el mismo cuerpo `{ "codigo": "...", "mensaje": "..." }` (REGLAS-MINIMAS D2) y **ninguna entrada realista del cliente produce un 500**. Los casos que no son de negocio usan el **catálogo genérico común** (S27, REGLAS-MINIMAS §2.2 D2.1): mismo código y mismo mensaje en todos los servicios, definidos una sola vez en `WebApi/Middleware/ErroresGenericos.cs`. Los escribe un único `RespuestasDeError`, usado por `ExceptionHandlingMiddleware`, los eventos de `JwtBearer`, `InvalidModelStateResponseFactory`, `UseStatusCodePages` y la pertenencia de `PacientesController`. Lo prueban F6-Errores y `MiddlewareDeErroresTests`.
 
-| Código | HTTP | Cuándo |
-|---|---|---|
-| `SOLICITUD_INVALIDA` | 400 | JSON mal formado, enum desconocido, `Guid` o fecha que no se pueden leer (binding), tipo de contenido inválido |
-| `ARGUMENTO_INVALIDO` | 400 | `ArgumentException` del núcleo (INC-S2) |
-| `DATO_FUERA_DE_RANGO` | 400 | Texto o número que excede la columna |
-| `NO_AUTENTICADO` | 401 | Falta el token o no es válido |
-| `ACCESO_DENEGADO` | 403 | El rol no permite la operación, o con rol `paciente` el recurso es de otro paciente o el token no trae `paciente_id` (S4, §11.3). Un solo código para toda denegación en el sistema (S26) |
-| `RECURSO_NO_ENCONTRADO` | 404 | La ruta no existe |
-| `METODO_NO_PERMITIDO` | 405 | El método HTTP no aplica al recurso |
-| `CONFLICTO_DE_DATOS` | 409 | Violación de un índice único o de una FK, o token de concurrencia (`xmin`) |
-| `C3_CATERING_YA_ACTIVO` | 409 | Carrera contra `ux_contratos_catering_activo_por_paciente`: mismo código que la comprobación previa |
-| `SERVICIO_NO_DISPONIBLE` | 503 | La base no responde (el cliente puede reintentar) |
-| `ERROR_INTERNO` | 500 | Solo un bug real del servidor, con mensaje fijo |
+| Código | HTTP | Cuándo | Mensaje |
+|---|---|---|---|
+| `SOLICITUD_INVALIDA` | 400 | JSON mal formado, enum desconocido o fecha que no se pueden leer (binding) | «El campo '{campo}' no tiene un valor válido.» o «La solicitud no es válida.» |
+| `ID_INVALIDO` | 400 | Id de ruta o de query que no es un `Guid`, o `Guid.Empty` (C22) | «El identificador '{campo}' no tiene un formato válido.» |
+| `VALOR_INVALIDO` | 400 | `ArgumentException` del núcleo (INC-S2) | «Un valor de la solicitud no es válido.» |
+| `DATO_FUERA_DE_RANGO` | 400 | Texto o número que excede la columna | «Un valor de la solicitud excede la longitud o el rango permitido.» |
+| `NO_AUTENTICADO` | 401 | Falta el token o no es válido | «Se requiere un token válido emitido por el API Gateway.» |
+| `ACCESO_DENEGADO` | 403 | El rol no permite la operación, el token trae más de un `rol`, o con rol `paciente` el recurso es de otro paciente o el token no trae `paciente_id` (S4, §11.3). Un solo código para toda denegación en el sistema (S26) | «No tiene permiso para realizar esta operación.» |
+| `RECURSO_NO_ENCONTRADO` | 404 | **Solo** un path que no existe (S27) | «El recurso solicitado no existe.» |
+| `METODO_NO_PERMITIDO` | 405 | El método HTTP no aplica al recurso | «El método HTTP no está permitido en este recurso.» |
+| `SOLICITUD_DEMASIADO_GRANDE` | 413 | El cuerpo supera el límite de Kestrel o del lector de formularios | «La solicitud supera el tamaño máximo permitido.» |
+| `TIPO_DE_CONTENIDO_NO_SOPORTADO` | 415 | Content-Type distinto de JSON | «El tipo de contenido de la solicitud no está soportado.» |
+| `CONFLICTO_DE_DATOS` | 409 | Violación de un índice único o de una FK | «La operación entra en conflicto con datos existentes.» |
+| `CONFLICTO_DE_CONCURRENCIA` | 409 | Token de concurrencia (`xmin`, carrera de la saga) | «El recurso fue modificado por otra operación. Consúltelo de nuevo e intente otra vez.» |
+| `C3_CATERING_YA_ACTIVO` | 409 | Carrera contra `ux_contratos_catering_activo_por_paciente`: mismo código que la comprobación previa | el del catálogo §13.1 |
+| `SERVICIO_NO_DISPONIBLE` | 503 | La base no responde (el cliente puede reintentar) | «El servicio no está disponible en este momento. Intente nuevamente en unos segundos.» |
+| `ERROR_INTERNO` | 500 | Solo un bug real del servidor | «Ocurrió un error interno. Intente nuevamente o contacte al administrador.» |
 
-`ErrorType.Problem` sale como **409**, nunca 422 (S19).
+`ErrorType.NotFound` sale como **400** y `ErrorType.Problem` como **409**, nunca 404 ni 422 (S19, S27).
 
 ### 13.5 `ErrorType` según la capa que lo produce
 
-Siguiendo §12.1 del maestro: **`Domain` solo usa `Validation` y `Conflict`**. **`Application` añade `NotFound`** cuando el identificador faltante lo proporcionó el cliente HTTP (`CONTRATO_NO_ENCONTRADO`, `CONTROL_NO_ENCONTRADO`, `SERVICIO_NO_ENCONTRADO`) y **`Failure`** cuando es una referencia interna que el sistema debería garantizar (`FACTURA_NO_ENCONTRADA`, `CATALOGO_MAL_CONFIGURADO`, `PACIENTE_SIN_REPLICA`). Ambos salen como 400 o 404, **nunca como 500**.
+Siguiendo §12.1 del maestro: **`Domain` solo usa `Validation` y `Conflict`**. **`Application` añade `NotFound`** cuando el identificador faltante lo proporcionó el cliente HTTP (`CONTRATO_NO_ENCONTRADO`, `CONTROL_NO_ENCONTRADO`, `SERVICIO_NO_ENCONTRADO`) y **`Failure`** cuando es una referencia interna que el sistema debería garantizar (`FACTURA_NO_ENCONTRADA`, `CATALOGO_MAL_CONFIGURADO`, `PACIENTE_SIN_REPLICA`). Ambos salen como 400 (S27: el 404 es solo para un path inexistente), **nunca como 500**.
 
 El caso que §12.1 del maestro señala expresamente se da aquí: `C15_SERVICIO_NOMBRE_REQUERIDO` es `Validation` porque lo lanza el agregado sobre una precondición del comando, y `SERVICIO_NO_ENCONTRADO` es `NotFound` porque lo lanza `Application` al buscar la raíz por repositorio. El tipo se decide en cada uso, nunca se copia de un código parecido.
 
@@ -1916,7 +1920,7 @@ Solo decisiones reales, cada una con la alternativa que se descartó y su coste.
 | **Las fechas «de hoy» las sella el agregado; las reglas temporales reciben `hoy` como parámetro** | Inyectar un `IClock` en todo el dominio | Toda la lógica que un test necesita fijar es fijable, y el único uso de `DateTime.Now` es sellar el momento del acto, que ningún invariante evalúa. Coste de la alternativa: ceremonia sin cobertura añadida. |
 | **El `tipo` de `EvaluacionRegistrada` se compara sin distinguir mayúsculas** | Comparación exacta contra el literal `"CONTROL"` | Un evento de otro contexto no debe dejar de cobrarse por la caja de las letras. Coste de la alternativa: `"Control"` no genera factura y el fallo es invisible: responde 200. |
 | **`TipoEvaluacion` no se modela como enum de BC3** | Declararlo en `Domain/Shared/Enums.cs` | Es vocabulario de BC1 (§8 del maestro). Coste de la alternativa: dos propietarios del mismo enum y dos listas que sincronizar. |
-| **Todo happy path devuelve 200, incluidos los POST de creación** | `201 Created` con `Location` | §12.10 del maestro impone la convención uniforme en los seis microservicios. Coste de la alternativa: seis criterios distintos de semántica REST en la misma entrega. |
+| **Todo happy path devuelve 200 con el recurso, incluidos los POST de creación y los comandos** | `201 Created` con `Location`; `204` o `{ id }` en los comandos | §12.10 del maestro y S27 (REGLAS-MINIMAS A5) imponen la convención uniforme en los seis microservicios: el cliente recibe el estado resultante sin un segundo GET y cada recurso tiene una sola forma. Coste de la alternativa: seis criterios distintos de semántica REST en la misma entrega. |
 
 ---
 
@@ -2025,8 +2029,8 @@ Esta sección aplica el camino de evolución de §10.6 del maestro para la defen
 |---|---|
 | `LoggingIntegrationEventPublisher` escribe el evento en el log | `OutboxIntegrationEventPublisher` agrega la fila a `outbox_messages` dentro de `UnitOfWork.CommitAsync`, antes de `SaveChangesAsync` (§12.6). `OutboxPublisherBackgroundService` la publica en RabbitMQ con *publisher confirms* |
 | `POST /api/integracion/*` (`IntegracionController`) | `ConsumidorEventosIntegracion`: cola `ms-contratos.eventos` en el exchange topic `nurtricenter.events`, inbox `eventos_procesados` por `MessageId` y DLQ `ms-contratos.eventos.dlq`. **`IntegracionController` se eliminó** |
-| Sin autenticación | JWT emitido por el API Gateway (issuer `nurtricenter-gateway`, audience `nurtricenter-api`, claim `rol`). `[Authorize]`: `admin`; facturas y controles también `paciente`; lectura del catálogo también `nutricionista` y `paciente` |
-| Sin descubrimiento | Registro en Consul como `ms-contratos`, con health check `GET /health` (`AddDbContextCheck`) |
+| Sin autenticación | JWT emitido por el API Gateway (issuer `nurtricenter-gateway`, audience `nurtricenter-api`, claim `rol`). `[Authorize]`: `admin`; facturas y controles también `paciente`; lectura del catálogo también `nutricionista` y `paciente`. `FallbackPolicy` autenticada (solo `/health` es anónimo) y un token con más de un `rol` no tiene ninguno (S8, S27) |
+| Sin descubrimiento | Registro en Consul como `ms-contratos`, con health check `GET /health`: anónimo, comprueba la base (`AddDbContextCheck`) y el broker (`RabbitMqHealthCheck`) y responde el JSON común de H2 (`{"estado":"DISPONIBLE","componentes":[{"nombre":"baseDeDatos",…},{"nombre":"broker",…}]}`), 200 o 503 |
 | Solo PostgreSQL en Docker | `Dockerfile` y `docker-compose.yml` propios. Migraciones al arrancar con `Database:MigrarAlArrancar=true` |
 
 Los comandos de §10.1 no cambiaron. Los manejadores de `Application/Integracion/Manejadores/` envían por MediatR los mismos `Procesar*Command` que antes enviaba el controller. Por eso la idempotencia de §9.3 sigue vigente, y el inbox la refuerza.
@@ -2084,8 +2088,9 @@ PostgreSQL real con Testcontainers y `WebApplicationFactory`, sin broker ni Cons
 |---|---|
 | F4-InboxAtomico | Un manejador que escribe y falla no deja ni efecto ni marca; el duplicado se ignora; un payload roto va a la DLQ |
 | F5-SagaCatering | Pendiente sin factura; `calendario.creado` ⇒ `ACTIVO` + factura + `contrato.confirmado`; repetido no factura dos veces; sin `contrato_id` ⇒ confirmado sin efecto (INC-4); `calendario.rechazado` ⇒ `ANULADO`; TIMEOUT y calendario tardío; cierre diario ⇒ `contrato.completado` |
-| F6-Errores | 400 `SOLICITUD_INVALIDA` (JSON, enum, `Guid`), 404, 401, 403, 409 al pagar un pendiente y 409 C3 con un pendiente |
+| F6-Errores | Catálogo genérico (S27): 400 `SOLICITUD_INVALIDA` (JSON, enum con su campo), 400 `ID_INVALIDO` (ruta y `Guid.Empty`), 400 `*_NO_ENCONTRADO` con id bien formado, 404 solo para un path, 405, 415, 401, 403, 409 al pagar un pendiente y 409 C3 con un pendiente; `MiddlewareDeErroresTests`: 413, concurrencia, `VALOR_INVALIDO`, 400 de rango, 503 y 500 con sus mensajes |
 | F7-Auditoria | Fechas de creación y modificación en `-04:00`, también cuando solo cambia un objeto de valor owned (precio, pago) |
 | F8-Pertenencia | Facturas y controles con rol `paciente`: propio 200, ajeno, sin `paciente_id` u otro rol 403 `ACCESO_DENEGADO`, `admin` 200 |
+| F9-Respuestas | S27: crear, actualizar, desactivar, contratar, pagar, cancelar y pagar un control responden 200 con el recurso de su GET; `/health` anónimo con la base y el broker, 503 con el broker caído; un token con varios `rol` ⇒ 403; sin token, un path sin atributo ⇒ 401 (`FallbackPolicy`) |
 
-No se prueba el 503 `SERVICIO_NO_DISPONIBLE` (necesita la base detenida).
+El 503 `SERVICIO_NO_DISPONIBLE` de una base detenida se prueba sobre el middleware (`MiddlewareDeErroresTests`), no con la base real detenida.

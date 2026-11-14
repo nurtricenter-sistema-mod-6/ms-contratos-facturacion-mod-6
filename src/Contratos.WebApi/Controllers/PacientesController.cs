@@ -1,4 +1,5 @@
 ﻿using Contratos.Application.Queries;
+using Contratos.WebApi.Middleware;
 using Contratos.WebApi.Seguridad;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -35,10 +36,6 @@ public sealed class PacientesController(ISender sender) : ControllerBase
 
     // S4: la pertenencia se comprueba antes de leer, así un paciente no distingue un id
     // inexistente de uno ajeno (§13.4).
-    private ObjectResult RecursoAjeno() =>
-        StatusCode(StatusCodes.Status403Forbidden, new
-        {
-            codigo = "ACCESO_DENEGADO", // S26: el mismo código que la denegación por rol en todo el sistema
-            mensaje = "El paciente solo puede consultar sus propias facturas y controles.",
-        });
+    // S26, S27: el mismo código y mensaje que la denegación por rol en todo el sistema.
+    private static ObjectResult RecursoAjeno() => RespuestasDeError.ComoResultado(ErroresGenericos.AccesoDenegado);
 }

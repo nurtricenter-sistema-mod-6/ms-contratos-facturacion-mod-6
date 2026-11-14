@@ -39,7 +39,7 @@ Content-Type: {{contentType}}
 @nutri = {{loginNutri.response.body.$.accessToken}}
 
 ### PASO 1 — Catálogo: CATERING (HU-20)
-// Esperado: 200, o 409 si ya hay un CATERING activo en el catálogo.
+// Esperado: 200 · el servicio creado (ServicioDto), o 409 si ya hay un CATERING activo en el catálogo.
 POST {{gateway}}/contratos/api/servicios
 Authorization: Bearer {{admin}}
 Content-Type: {{contentType}}
@@ -102,7 +102,7 @@ Content-Type: {{contentType}}
 ### PASO 7 — Saga de catering (S22): contratar sin fechas
 // Esperar a que llegue plan_nutricional.creado. La vigencia sale del
 // plan (C17) y el contrato nace PENDIENTE_CONFIRMACION sin factura.
-// Esperado: 200 · { contratoId, facturaId: null }
+// Esperado: 200 · el contrato (ContratoDetalleDto): PENDIENTE_CONFIRMACION, factura null
 # @name contratarCatering
 POST {{gateway}}/contratos/api/contratos
 Authorization: Bearer {{admin}}
@@ -140,7 +140,7 @@ Content-Type: {{contentType}}
 { "monto": 1.00, "moneda": "BOB", "referencia": "REC-0001-INTENTO" }
 
 ### PASO 11 — Pago exacto (el total de la factura del paso 8)
-// Esperado: 200
+// Esperado: 200 · el contrato con su pago
 POST {{gateway}}/contratos/api/contratos/{{contratoId}}/pago
 Authorization: Bearer {{admin}}
 Content-Type: {{contentType}}
@@ -181,7 +181,7 @@ GET {{gateway}}/contratos/api/pacientes/{{$guid}}/facturas
 Authorization: Bearer {{paciente}}
 
 ### PASO 14 — Cancelar el contrato pagado (C8)
-// Esperado: 200. Después, GET del contrato: CANCELADO, y la factura
+// Esperado: 200 · el contrato CANCELADO, y la factura
 // sigue PAGADA (cancelar solo anula una factura EMITIDA).
 POST {{gateway}}/contratos/api/contratos/{{contratoId}}/cancelar
 Authorization: Bearer {{admin}}
