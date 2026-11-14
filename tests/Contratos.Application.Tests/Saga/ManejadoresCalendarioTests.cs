@@ -54,11 +54,26 @@ public class ManejadoresCalendarioTests
         Assert.Equal(contratoId, comando.ContratoId);
     }
 
-    [Fact]
-    public async Task CalendarioCreado_SinContratoId_IncumpleElContrato()
+    // INC-4 (opción A): un calendario creado por un admin trae contrato_id null; es un caso
+    // válido del catálogo (§5, L25) y no pertenece a la saga: se ignora, sin DLQ.
+    [Theory]
+    [InlineData("""{"calendario_id":"c0000000-0000-0000-0000-000000000001","contrato_id":null,"paciente_id":"a0000000-0000-0000-0000-000000000001"}""")]
+    [InlineData("""{"calendario_id":"c0000000-0000-0000-0000-000000000001","paciente_id":"a0000000-0000-0000-0000-000000000001"}""")]
+    public async Task CalendarioCreado_SinContratoId_EsUnCalendarioFueraDeLaSagaYSeIgnora(string json)
     {
         var sender = new SenderEspia();
-        var json = $$"""{"calendario_id":"{{Guid.NewGuid()}}","paciente_id":"{{Guid.NewGuid()}}"}""";
+
+        await new CalendarioCreadoManejador(sender)
+            .ManejarAsync(json, CancellationToken.None);
+
+        Assert.Empty(sender.Enviados);
+    }
+
+    [Fact]
+    public async Task CalendarioCreado_ConContratoIdVacio_IncumpleElContrato()
+    {
+        var sender = new SenderEspia();
+        var json = $$"""{"calendario_id":"{{Guid.NewGuid()}}","contrato_id":"{{Guid.Empty}}","paciente_id":"{{Guid.NewGuid()}}"}""";
 
         await Assert.ThrowsAsync<JsonException>(() =>
             new CalendarioCreadoManejador(sender).ManejarAsync(json, CancellationToken.None));

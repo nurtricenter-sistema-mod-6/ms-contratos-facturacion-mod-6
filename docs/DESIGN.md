@@ -1129,11 +1129,13 @@ El `estado` del query string se contrasta contra el **estado derivado**, no cont
 
 | Verbo | Ruta | Cuerpo | Respuesta | HTTP posibles |
 |---|---|---|---|---|
-| `GET` | `/api/pacientes/{pacienteId}/facturas` | — | `FacturaDto[]` | **200** (lista vacía si no tiene) |
-| `GET` | `/api/pacientes/{pacienteId}/controles` | — | `ControlDto[]` | **200** (lista vacía si no tiene) |
+| `GET` | `/api/pacientes/{pacienteId}/facturas` | — | `FacturaDto[]` | **200** (lista vacía si no tiene) · 403 `RECURSO_AJENO` |
+| `GET` | `/api/pacientes/{pacienteId}/controles` | — | `ControlDto[]` | **200** (lista vacía si no tiene) · 403 `RECURSO_AJENO` |
 | `POST` | `/api/controles/{id}/pago` | — (sin cuerpo) | vacío | **200** · 400 `FACTURA_NO_ENCONTRADA` · 404 `CONTROL_NO_ENCONTRADO` · 409 `C6_ESTADO_FACTURA_INVALIDO`, `C21_CONTROL_YA_PAGADO` |
 
 Los dos `GET` devuelven **lista vacía y 200**, nunca 404: la ausencia de facturas o controles es una respuesta legítima sobre un paciente que existe, no un recurso inexistente.
+
+**Pertenencia (S4, plan P7).** Con rol `paciente`, los dos `GET` solo responden si el claim `paciente_id` del token (lo emite el Gateway) es el `pacienteId` de la ruta; con otro paciente, sin claim o con un claim ilegible responden **403 `RECURSO_AJENO`**, antes de leer la base. `admin` lee cualquier paciente. La comprobación vive en `Contratos.WebApi/Seguridad/Pertenencia` (es autorización, no dominio). Lo prueba el flujo F8-Pertenencia.
 
 `POST /api/controles/{id}/pago` **no lleva cuerpo**: el importe ya está calculado en la factura del control (§10.1).
 
@@ -1398,6 +1400,7 @@ Todo error responde el mismo cuerpo `{ "codigo": "...", "mensaje": "..." }` (REG
 | `DATO_FUERA_DE_RANGO` | 400 | Texto o número que excede la columna |
 | `NO_AUTENTICADO` | 401 | Falta el token o no es válido |
 | `ACCESO_DENEGADO` | 403 | El rol no permite la operación |
+| `RECURSO_AJENO` | 403 | Con rol `paciente`, el recurso es de otro paciente o el token no trae `paciente_id` (S4, §11.3) |
 | `RECURSO_NO_ENCONTRADO` | 404 | La ruta no existe |
 | `METODO_NO_PERMITIDO` | 405 | El método HTTP no aplica al recurso |
 | `CONFLICTO_DE_DATOS` | 409 | Violación de un índice único o de una FK, o token de concurrencia (`xmin`) |
@@ -2040,7 +2043,7 @@ Los comandos de §10.1 no cambiaron. Los manejadores de `Application/Integracion
 | `factura.emitida` | Sale | §9.3 |
 | `contrato.cancelado` | Sale | `ContratoCanceladoIntegrationEvent { contratoId, pacienteId, tipoServicio, facturaId, fechaCancelacion, motivo? }`, de la política `PublicarContratoCanceladoHandler` |
 | `contrato.completado` | Sale | `ContratoCompletadoIntegrationEvent { contratoId, pacienteId, tipoServicio, fechaFin }`, de la política `PublicarContratoCompletadoHandler`. Lo dispara el proceso diario (S16) |
-| `calendario.creado` | Entra desde ms-catering (S22) | `CalendarioCreadoIntegrationEvent` en **snake_case**; BC3 solo lee `contrato_id` (obligatorio: sin él, el mensaje va a la DLQ). Envía `ConfirmarContratoCateringCommand` |
+| `calendario.creado` | Entra desde ms-catering (S22) | `CalendarioCreadoIntegrationEvent` en **snake_case**; BC3 solo lee `contrato_id`: si viene, envía `ConfirmarContratoCateringCommand`; si es null (calendario creado por un admin, fuera de la saga, ESTADO §5) se confirma sin efecto y queda en el inbox (INC-4, opción A); un `contrato_id` vacío incumple el contrato y va a la DLQ |
 | `calendario.rechazado` | Entra desde ms-catering (S22) | `CalendarioRechazadoIntegrationEvent { contrato_id, paciente_id, motivo_codigo, motivo }` en snake_case. Envía `AnularContratoCateringCommand` con `CALENDARIO_RECHAZADO` |
 | `contrato.confirmado` | Sale (S22, informativo) | `ContratoConfirmadoIntegrationEvent { contratoId, pacienteId, tipoServicio, facturaId, fechaConfirmacion }`. La factura viaja aparte en `factura.emitida` |
 | `contrato.anulado` | Sale (S22) | `ContratoAnuladoIntegrationEvent { contratoId, pacienteId, tipoServicio, motivoCodigo (CALENDARIO_RECHAZADO \| TIMEOUT), motivo, fechaAnulacion }`. Lo consumen BC4 y BC5 |
@@ -2067,7 +2070,7 @@ BC3 orquesta; el contrato de la saga está en `ESTADO-IMPLEMENTACION.md` §5.1.
 
 **ASESORAMIENTO y EVALUACION no pasan por la saga**: se confirman y facturan al contratar, como antes. Mientras un catering está pendiente, no admite pago ni cancelación (409 `C14_*`) y ocupa el lugar de C3.
 
-**Brecha conocida hasta P4.** ms-catering todavía no publica `contrato_id` en `calendario.creado` ni `calendario.rechazado` (parte P4 del plan). Hasta entonces, un catering contratado de punta a punta termina `ANULADO` por `TIMEOUT`.
+**Brecha cerrada en P4.** ms-catering publica `contrato_id` en `calendario.creado` y `calendario.rechazado` desde P4; la prueba de punta a punta (`ms-api-gateway/pruebas/flujo-e2e.ps1`, paso 5) confirma el catering `ACTIVO` con factura.
 
 ### 21.5 Proceso programado y reloj (S16, S21)
 
@@ -2081,8 +2084,9 @@ PostgreSQL real con Testcontainers y `WebApplicationFactory`, sin broker ni Cons
 | Flujo | Qué prueba |
 |---|---|
 | F4-InboxAtomico | Un manejador que escribe y falla no deja ni efecto ni marca; el duplicado se ignora; un payload roto va a la DLQ |
-| F5-SagaCatering | Pendiente sin factura; `calendario.creado` ⇒ `ACTIVO` + factura + `contrato.confirmado`; repetido no factura dos veces; `calendario.rechazado` ⇒ `ANULADO`; TIMEOUT y calendario tardío; cierre diario ⇒ `contrato.completado` |
+| F5-SagaCatering | Pendiente sin factura; `calendario.creado` ⇒ `ACTIVO` + factura + `contrato.confirmado`; repetido no factura dos veces; sin `contrato_id` ⇒ confirmado sin efecto (INC-4); `calendario.rechazado` ⇒ `ANULADO`; TIMEOUT y calendario tardío; cierre diario ⇒ `contrato.completado` |
 | F6-Errores | 400 `SOLICITUD_INVALIDA` (JSON, enum, `Guid`), 404, 401, 403, 409 al pagar un pendiente y 409 C3 con un pendiente |
 | F7-Auditoria | Fechas de creación y modificación en `-04:00`, también cuando solo cambia un objeto de valor owned (precio, pago) |
+| F8-Pertenencia | Facturas y controles con rol `paciente`: propio 200, ajeno o sin `paciente_id` 403 `RECURSO_AJENO`, `admin` 200, otro rol 403 `ACCESO_DENEGADO` |
 
 No se prueba el 503 `SERVICIO_NO_DISPONIBLE` (necesita la base detenida).

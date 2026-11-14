@@ -177,7 +177,7 @@ src/Contratos.Infrastructure  DbContext, configuraciones, repositorios,
 src/Contratos.WebApi          controllers, Program.cs, middleware de excepciones
 tests/Contratos.Domain.Tests       un test por invariante de dominio
 tests/Contratos.Application.Tests  orquestación, idempotencia y contratos
-tests/Contratos.IntegrationTests   flujos F4–F7 contra PostgreSQL real (Testcontainers)
+tests/Contratos.IntegrationTests   flujos F4–F8 contra PostgreSQL real (Testcontainers)
 ```
 
 ## Comandos

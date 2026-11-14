@@ -2,8 +2,10 @@ using System.Text.Json;
 using Contratos.Application.IntegrationEvents.Salientes;
 using Contratos.Domain.Shared;
 using Contratos.Infrastructure.Messaging;
+using Contratos.Infrastructure.Persistence;
 using Contratos.Infrastructure.Tareas;
 using Contratos.IntegrationTests.Setup;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -49,6 +51,28 @@ public sealed class SagaCateringTests(ContratosWebApplicationFactory factory) : 
         Assert.Contains(factory.Publisher.Eventos<FacturaEmitidaIntegrationEvent>(), e => e.FacturaId == facturaId && e.ReferenciaId == contratoId);
         var confirmado = Assert.Single(factory.Publisher.Eventos<ContratoConfirmadoIntegrationEvent>(), e => e.ContratoId == contratoId);
         Assert.Equal(facturaId, confirmado.FacturaId);
+    }
+
+    // INC-4 (opción A): un calendario creado por un admin (contrato_id null) no es de la saga.
+    // Se confirma con el inbox marcado y sin efecto; no va a la DLQ.
+    [Fact]
+    public async Task CalendarioCreadoSinContrato_SeConfirmaSinEfectoYQuedaEnElInbox()
+    {
+        var messageId = Guid.NewGuid().ToString();
+        var json = JsonSerializer.Serialize(new
+        {
+            calendario_id = Guid.NewGuid(), contrato_id = (Guid?)null, paciente_id = Guid.NewGuid(),
+            fecha_inicio = "2099-01-01", fecha_fin = "2099-01-15", total_dias = 15,
+        });
+        var publicadosAntes = factory.Publisher.Eventos<ContratoConfirmadoIntegrationEvent>().Count;
+
+        var resultado = await Escenario.ProcesarAsync(factory, "calendario.creado", json, messageId);
+
+        Assert.Equal(ResultadoProcesamiento.Confirmado, resultado);
+        Assert.Equal(publicadosAntes, factory.Publisher.Eventos<ContratoConfirmadoIntegrationEvent>().Count);
+        using var scope = factory.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ContratosDbContext>();
+        Assert.True(await context.EventosProcesados.AnyAsync(e => e.MessageId == messageId));
     }
 
     [Fact]

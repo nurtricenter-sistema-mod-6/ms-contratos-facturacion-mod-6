@@ -1,4 +1,5 @@
 ﻿using Contratos.Application.Queries;
+using Contratos.WebApi.Seguridad;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -15,6 +16,9 @@ public sealed class PacientesController(ISender sender) : ControllerBase
     [HttpGet("{pacienteId}/facturas")]
     public async Task<IActionResult> ListarFacturas(Guid pacienteId, CancellationToken ct)
     {
+        if (!Pertenencia.PuedeAcceder(User, pacienteId))
+            return RecursoAjeno();
+
         var facturas = await sender.Send(new GetFacturasByPacienteQuery(pacienteId), ct);
         return Ok(facturas);
     }
@@ -22,7 +26,19 @@ public sealed class PacientesController(ISender sender) : ControllerBase
     [HttpGet("{pacienteId}/controles")]
     public async Task<IActionResult> ListarControles(Guid pacienteId, CancellationToken ct)
     {
+        if (!Pertenencia.PuedeAcceder(User, pacienteId))
+            return RecursoAjeno();
+
         var controles = await sender.Send(new GetControlesByPacienteQuery(pacienteId), ct);
         return Ok(controles);
     }
+
+    // S4: la pertenencia se comprueba antes de leer, así un paciente no distingue un id
+    // inexistente de uno ajeno (§13.4).
+    private ObjectResult RecursoAjeno() =>
+        StatusCode(StatusCodes.Status403Forbidden, new
+        {
+            codigo = "RECURSO_AJENO",
+            mensaje = "El paciente solo puede consultar sus propias facturas y controles.",
+        });
 }

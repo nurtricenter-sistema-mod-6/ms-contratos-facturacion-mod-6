@@ -310,7 +310,7 @@ El gateway aplica la misma matriz (`ms-api-gateway/MsApiGateway/matriz-roles.jso
 | `POST /api/servicios`, `PUT /api/servicios/{id}/precio`, `DELETE /api/servicios/{id}` | admin |
 | Todos los de `/api/contratos` (crear, listar, obtener, pago, cancelar) | admin |
 | `POST /api/controles/{id}/pago` | admin |
-| `GET /api/pacientes/{pacienteId}/facturas`, `GET /api/pacientes/{pacienteId}/controles` | admin, paciente (la comprobación de pertenencia por `paciente_id` está pendiente, plan P7) |
+| `GET /api/pacientes/{pacienteId}/facturas`, `GET /api/pacientes/{pacienteId}/controles` | admin, paciente (con rol `paciente`, solo el propio: claim `paciente_id`; si no, 403 `RECURSO_AJENO`) |
 | `GET /health` | público (lo consulta Consul) |
 
 ### Catálogo de servicios — `api/servicios` (HU-20)

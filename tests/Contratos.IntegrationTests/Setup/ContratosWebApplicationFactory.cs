@@ -53,16 +53,21 @@ public sealed class ContratosWebApplicationFactory : WebApplicationFactory<Progr
     }
 
     // JWT firmado igual que los del API Gateway (sección Jwt de appsettings.json).
-    public static string Token(string rol)
+    // pacienteId agrega el claim paciente_id que emite el Gateway para el rol paciente (S4).
+    public static string Token(string rol, Guid? pacienteId = null)
     {
         var credenciales = new SigningCredentials(
             new SymmetricSecurityKey(Encoding.UTF8.GetBytes("nurtricenter-secreto-compartido-2026")),
             SecurityAlgorithms.HmacSha256);
 
+        List<Claim> claims = [new Claim(JwtRegisteredClaimNames.Sub, "tests"), new Claim("rol", rol)];
+        if (pacienteId is not null)
+            claims.Add(new Claim("paciente_id", pacienteId.Value.ToString()));
+
         var token = new JwtSecurityToken(
             issuer: "nurtricenter-gateway",
             audience: "nurtricenter-api",
-            claims: [new Claim(JwtRegisteredClaimNames.Sub, "tests"), new Claim("rol", rol)],
+            claims: claims,
             expires: DateTime.UtcNow.AddMinutes(30),
             signingCredentials: credenciales);
 
