@@ -176,7 +176,7 @@ GET {{gateway}}/contratos/api/pacientes/{{pacienteId}}/facturas
 Authorization: Bearer {{paciente}}
 
 ### PASO 13d — El paciente intenta leer las facturas de otro paciente
-// Esperado: 403 · RECURSO_AJENO (DESIGN.md §11.3)
+// Esperado: 403 · ACCESO_DENEGADO (DESIGN.md §11.3)
 GET {{gateway}}/contratos/api/pacientes/{{$guid}}/facturas
 Authorization: Bearer {{paciente}}
 

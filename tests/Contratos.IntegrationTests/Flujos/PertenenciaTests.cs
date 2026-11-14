@@ -44,21 +44,21 @@ public sealed class PertenenciaTests(ContratosWebApplicationFactory factory) : I
     [Theory]
     [InlineData("facturas")]
     [InlineData("controles")]
-    public async Task PacienteConsultaDeOtroPaciente_Devuelve403RecursoAjeno(string recurso)
+    public async Task PacienteConsultaDeOtroPaciente_Devuelve403AccesoDenegado(string recurso)
     {
         var respuesta = await Cliente("paciente", PacienteA).GetAsync($"/api/pacientes/{PacienteB}/{recurso}");
 
-        await AfirmarErrorAsync(respuesta, HttpStatusCode.Forbidden, "RECURSO_AJENO");
+        await AfirmarErrorAsync(respuesta, HttpStatusCode.Forbidden, "ACCESO_DENEGADO");
     }
 
     [Theory]
     [InlineData("facturas")]
     [InlineData("controles")]
-    public async Task PacienteSinClaimPacienteId_Devuelve403RecursoAjeno(string recurso)
+    public async Task PacienteSinClaimPacienteId_Devuelve403AccesoDenegado(string recurso)
     {
         var respuesta = await Cliente("paciente").GetAsync($"/api/pacientes/{PacienteA}/{recurso}");
 
-        await AfirmarErrorAsync(respuesta, HttpStatusCode.Forbidden, "RECURSO_AJENO");
+        await AfirmarErrorAsync(respuesta, HttpStatusCode.Forbidden, "ACCESO_DENEGADO");
     }
 
     [Theory]

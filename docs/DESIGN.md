@@ -1129,13 +1129,13 @@ El `estado` del query string se contrasta contra el **estado derivado**, no cont
 
 | Verbo | Ruta | Cuerpo | Respuesta | HTTP posibles |
 |---|---|---|---|---|
-| `GET` | `/api/pacientes/{pacienteId}/facturas` | — | `FacturaDto[]` | **200** (lista vacía si no tiene) · 403 `RECURSO_AJENO` |
-| `GET` | `/api/pacientes/{pacienteId}/controles` | — | `ControlDto[]` | **200** (lista vacía si no tiene) · 403 `RECURSO_AJENO` |
+| `GET` | `/api/pacientes/{pacienteId}/facturas` | — | `FacturaDto[]` | **200** (lista vacía si no tiene) · 403 `ACCESO_DENEGADO` |
+| `GET` | `/api/pacientes/{pacienteId}/controles` | — | `ControlDto[]` | **200** (lista vacía si no tiene) · 403 `ACCESO_DENEGADO` |
 | `POST` | `/api/controles/{id}/pago` | — (sin cuerpo) | vacío | **200** · 400 `FACTURA_NO_ENCONTRADA` · 404 `CONTROL_NO_ENCONTRADO` · 409 `C6_ESTADO_FACTURA_INVALIDO`, `C21_CONTROL_YA_PAGADO` |
 
 Los dos `GET` devuelven **lista vacía y 200**, nunca 404: la ausencia de facturas o controles es una respuesta legítima sobre un paciente que existe, no un recurso inexistente.
 
-**Pertenencia (S4, plan P7).** Con rol `paciente`, los dos `GET` solo responden si el claim `paciente_id` del token (lo emite el Gateway) es el `pacienteId` de la ruta; con otro paciente, sin claim o con un claim ilegible responden **403 `RECURSO_AJENO`**, antes de leer la base. `admin` lee cualquier paciente. La comprobación vive en `Contratos.WebApi/Seguridad/Pertenencia` (es autorización, no dominio). Lo prueba el flujo F8-Pertenencia.
+**Pertenencia (S4, plan P7).** Con rol `paciente`, los dos `GET` solo responden si el claim `paciente_id` del token (lo emite el Gateway) es el `pacienteId` de la ruta; con otro paciente, sin claim o con un claim ilegible responden **403 `ACCESO_DENEGADO`**, antes de leer la base. `admin` lee cualquier paciente. La comprobación vive en `Contratos.WebApi/Seguridad/Pertenencia` (es autorización, no dominio). Lo prueba el flujo F8-Pertenencia.
 
 `POST /api/controles/{id}/pago` **no lleva cuerpo**: el importe ya está calculado en la factura del control (§10.1).
 
@@ -1399,8 +1399,7 @@ Todo error responde el mismo cuerpo `{ "codigo": "...", "mensaje": "..." }` (REG
 | `ARGUMENTO_INVALIDO` | 400 | `ArgumentException` del núcleo (INC-S2) |
 | `DATO_FUERA_DE_RANGO` | 400 | Texto o número que excede la columna |
 | `NO_AUTENTICADO` | 401 | Falta el token o no es válido |
-| `ACCESO_DENEGADO` | 403 | El rol no permite la operación |
-| `RECURSO_AJENO` | 403 | Con rol `paciente`, el recurso es de otro paciente o el token no trae `paciente_id` (S4, §11.3) |
+| `ACCESO_DENEGADO` | 403 | El rol no permite la operación, o con rol `paciente` el recurso es de otro paciente o el token no trae `paciente_id` (S4, §11.3). Un solo código para toda denegación en el sistema (S26) |
 | `RECURSO_NO_ENCONTRADO` | 404 | La ruta no existe |
 | `METODO_NO_PERMITIDO` | 405 | El método HTTP no aplica al recurso |
 | `CONFLICTO_DE_DATOS` | 409 | Violación de un índice único o de una FK, o token de concurrencia (`xmin`) |
@@ -2087,6 +2086,6 @@ PostgreSQL real con Testcontainers y `WebApplicationFactory`, sin broker ni Cons
 | F5-SagaCatering | Pendiente sin factura; `calendario.creado` ⇒ `ACTIVO` + factura + `contrato.confirmado`; repetido no factura dos veces; sin `contrato_id` ⇒ confirmado sin efecto (INC-4); `calendario.rechazado` ⇒ `ANULADO`; TIMEOUT y calendario tardío; cierre diario ⇒ `contrato.completado` |
 | F6-Errores | 400 `SOLICITUD_INVALIDA` (JSON, enum, `Guid`), 404, 401, 403, 409 al pagar un pendiente y 409 C3 con un pendiente |
 | F7-Auditoria | Fechas de creación y modificación en `-04:00`, también cuando solo cambia un objeto de valor owned (precio, pago) |
-| F8-Pertenencia | Facturas y controles con rol `paciente`: propio 200, ajeno o sin `paciente_id` 403 `RECURSO_AJENO`, `admin` 200, otro rol 403 `ACCESO_DENEGADO` |
+| F8-Pertenencia | Facturas y controles con rol `paciente`: propio 200, ajeno, sin `paciente_id` u otro rol 403 `ACCESO_DENEGADO`, `admin` 200 |
 
 No se prueba el 503 `SERVICIO_NO_DISPONIBLE` (necesita la base detenida).

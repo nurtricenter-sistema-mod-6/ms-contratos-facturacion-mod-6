@@ -38,7 +38,7 @@ public sealed class PacientesController(ISender sender) : ControllerBase
     private ObjectResult RecursoAjeno() =>
         StatusCode(StatusCodes.Status403Forbidden, new
         {
-            codigo = "RECURSO_AJENO",
+            codigo = "ACCESO_DENEGADO", // S26: el mismo código que la denegación por rol en todo el sistema
             mensaje = "El paciente solo puede consultar sus propias facturas y controles.",
         });
 }
