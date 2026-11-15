@@ -2,7 +2,7 @@
 
 namespace Contratos.Application.IntegrationEvents.Salientes;
 
-// BC3 -> BC1, BC2, BC4 (SISTEMA.md §9.2). Compuesto por la política
+// BC3 -> BC1, BC2, BC4 (catálogo de eventos (ESTADO-IMPLEMENTACION.md §5)). Compuesto por la política
 // PublicarServicioContratadoHandler, nunca directamente por el agregado.
 public sealed record ServicioContratadoIntegrationEvent(
     Guid ContratoId,

@@ -25,9 +25,9 @@ Busca, en este orden de gravedad:
 4. **Fugas de infraestructura.** `using` de EF Core, MediatR (salvo el `record : DomainEvent`),
    ASP.NET o `System.Text.Json` dentro de Domain.
 5. **Excepciones nativas y `Parse` sin guarda.** Todo fallo esperable es
-   `DomainException(Error)`; toda conversión de texto usa `TryParse` (SISTEMA.md §12.1.1).
+   `DomainException(Error)`; toda conversión de texto usa `TryParse` (`docs/DESIGN.md` §13).
    Y `ErrorType` fuera de `Validation`/`Conflict` producido en Domain.
-6. **`DateTime.Now`** en vez de `UtcNow` o de una fecha recibida por parámetro.
+6. **`DateTime.Now`** dentro del dominio en vez de una fecha recibida por parámetro (`docs/DESIGN.md` §9.3).
 
 Termina con una tabla: | # | Gravedad | Archivo:línea | Qué rompe | Arreglo |
 Ordenada por gravedad. Si no encuentras nada de un tipo, dilo explícitamente.

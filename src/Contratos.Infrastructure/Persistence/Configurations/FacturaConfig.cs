@@ -67,9 +67,9 @@ public sealed class FacturaConfig : IEntityTypeConfiguration<Factura>
         });
         builder.Navigation(f => f.Total).IsRequired();
 
-        // Factura.Lineas es la única colección del microservicio (§12.2 del maestro).
+        // Factura.Lineas es la única colección del microservicio (DESIGN.md §14).
         // Entidad hija referenciable con LineaFacturaId, nunca OwnsMany con clave
-        // sombra int autogenerada (D-08). El Ignore evita que EF descubra "Lineas"
+        // sombra int autogenerada (DESIGN.md §5.7). El Ignore evita que EF descubra "Lineas"
         // por convención y choque con la navegación explícita por "_lineas".
         // IsRequired(): una línea siempre pertenece a una factura; sin esto EF
         // deja factura_id nullable por defecto en un WithOne() sin principal

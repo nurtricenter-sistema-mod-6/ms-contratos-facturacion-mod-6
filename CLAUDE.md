@@ -13,7 +13,6 @@ Esta guía describe solo el interior de este microservicio y no puede contradeci
 | Archivo | Qué es |
 |---|---|
 | `docs/DESIGN.md` | La especificación de este microservicio. §21 describe la fase del Módulo 5 (broker, Outbox, Gateway, Consul, JWT) |
-| `docs/SISTEMA.md` | Copia literal del maestro del Módulo 4. Referencia histórica: no se edita, y en lo transversal manda la raíz |
 | `../../INCOHERENCIAS.md` | El registro único de contradicciones de todo el repositorio |
 | `../../odd/tasks/plan-adecuacion.md` | El plan vivo: specs, partes y log de decisiones |
 
@@ -43,17 +42,17 @@ Solo el usuario decide una incoherencia. Cuando lo haga, se anota su decisión e
 - **Las invariantes viven donde dice §6 de docs/DESIGN.md**, que para cada una
   indica si es del agregado, del VO, de la entidad hija o del handler. No se
   mueven de sitio. Cada comprobación cita su código: `// C11 (RN-25)`.
-- **Los códigos no se inventan ni se renumeran.** RN-xx y HU-xx salen de
-  SISTEMA.md; C1–C22 de docs/DESIGN.md §6. Si falta uno, es una incoherencia.
+- **Los códigos no se inventan ni se renumeran.** RN-xx y HU-xx salen del caso de estudio (`../../CASO-DE-ESTUDIO.md`) y de
+  docs/DESIGN.md §4; C1–C22 de docs/DESIGN.md §6. Si falta uno, es una incoherencia.
 - **Regla de dependencias:** Domain ← Application ← Infrastructure ← WebApi.
   `Domain` referencia únicamente `Joseco.DDD.Core`; nada de EF Core, HTTP ni
   MediatR, salvo los `record : DomainEvent`.
 - **Errores.** Los agregados lanzan `DomainException(Error)` con un `Error` del
   catálogo de docs/DESIGN.md §13 y el `ErrorType` exacto que ahí se declara
-  (SISTEMA.md §12.1). Nunca excepciones nativas de .NET desde Domain, nunca un
+  (§13). Nunca excepciones nativas de .NET desde Domain, nunca un
   código inventado, y **nunca se copia el ErrorType de un código parecido**.
   Desde `Domain` solo salen `Validation` y `Conflict`.
-- **Nunca `Parse`, siempre `TryParse`** (SISTEMA.md §12.1.1). Ninguna
+- **Nunca `Parse`, siempre `TryParse`** (`docs/DESIGN.md` §13). Ninguna
   conversión de texto a enum, número, `Guid` o fecha —binding de un DTO,
   mapeo de un evento entrante, lectura de configuración— puede lanzar una
   excepción nativa. `Enum.Parse<T>(...)` sin guarda devuelve **500** donde
@@ -71,11 +70,12 @@ Las trampas de la API real del paquete (resumen; la guía común repite lo esenc
 - NO existe `Error.Validation(...)`. Se usa el constructor:
   `new Error(codigo, mensaje, ErrorType.Validation, args)`.
 - `DomainEvent.OccuredOn` va con una sola `r` y usa `DateTime.Now` (hora
-  local). **Todo evento de integración fija `DateTime.UtcNow` al construirse**
-  (INC-S4, `SISTEMA.md` §12.11).
+  local). **Ningún evento de integración lo lee**: sus fechas de negocio salen del
+  `TimeProvider` inyectado en UTC-4 (S21) y solo las marcas técnicas del outbox usan
+  `DateTime.UtcNow` (`docs/DESIGN.md` §9.3).
 - `Entity(Guid.Empty)` lanza `ArgumentException`, no `DomainException`. Por eso
   **ningún `Guid` externo llega al constructor de un agregado**: se genera con
-  `Guid.NewGuid()` dentro del factory (INC-S2).
+  `Guid.NewGuid()` dentro del factory (`docs/DESIGN.md` §13.5).
 - `IRepository<T>` solo tiene `GetByIdAsync` y `AddAsync`. Lo demás va en
   `IContratoRepository`, `IFacturaRepository`, `IControlAdicionalRepository` e
   `IServicioCatalogoRepository`, declaradas en **Application** (§14.5 — CON-INC-1, resuelta con la opción B).
@@ -85,12 +85,12 @@ Las trampas de la API real del paquete (resumen; la guía común repite lo esenc
 ## Reglas propias de BC3
 
 **El dinero SIEMPRE es `Money`, nunca un `decimal` suelto.** Es la regla central:
-BC3 es el único microservicio que maneja montos (SISTEMA.md §8) y ningún método
+BC3 es el único microservicio que maneja montos (catálogo de eventos, `../../ESTADO-IMPLEMENTACION.md` §5) y ningún método
 del dominio recibe ni devuelve un `decimal` de dinero. `Money` valida al
 construirse que el monto no sea negativo y que la moneda esté en la **lista
 cerrada `{ BOB, USD }`**, exacta y en mayúsculas: `"EUR"` se rechaza en el VO, no
 en el handler. El `decimal` solo aparece en los DTO de la API y en los contratos
-de evento (§9 del maestro: `monto` + `moneda`). Y **todo VO de varios campos
+de evento (catálogo de eventos, `../../ESTADO-IMPLEMENTACION.md` §5: `monto` + `moneda`). Y **todo VO de varios campos
 expone `Clonar()` y se clona al cambiar de dueño**: el precio recorre
 `ServicioCatalogo.PrecioVigente` → `Servicio.Precio` → `LineaFactura.PrecioUnitario`,
 y compartir la instancia deja columnas en `null` sin que ningún test lo note.
@@ -115,7 +115,7 @@ se movió al agregado en el plan de adecuación (S16) y ya no está en esta tabl
 | C13 (monto exacto) | `RegistrarPagoCommandHandler` | El total está en `Factura`, el pago en `Contrato` |
 | C16 | `PublicarServicioContratadoHandler` | El agregado no accede a réplicas de otros contextos |
 
-Sus objetos `Error` **sí** se catalogan con el prefijo `C` (§12.1 del maestro):
+Sus objetos `Error` **sí** se catalogan con el prefijo `C` (`docs/DESIGN.md` §13):
 el vocabulario del error es vocabulario de dominio aunque lo lance Application.
 
 **C11: los tres importes se calculan, nunca se reciben.** `Factura.Emitir` recibe
@@ -161,7 +161,7 @@ condición** del handler.
 - .NET 10 (`net10.0`) · C# 13
 - `Joseco.DDD.Core` 1.0.2
 - MediatR **12.5.0** (CQRS) — versión pineada, no la subas: 13+ exige
-  licencia y avisa en cada build (INC-S3)
+  licencia y avisa en cada build (`docs/DESIGN.md` §18)
 - EF Core 10 · PostgreSQL 16 · xUnit · Swashbuckle
 
 ## Estructura

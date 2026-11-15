@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 namespace Contratos.Infrastructure.Persistence.Configurations;
 
 // Transactional Outbox: la fila se inserta en el mismo SaveChanges que los
-// agregados (UnitOfWork despacha las políticas antes de guardar, §12.6).
+// agregados (UnitOfWork despacha las políticas antes de guardar, DESIGN.md §14).
 public sealed class OutboxMessageConfig : IEntityTypeConfiguration<OutboxMessage>
 {
     public void Configure(EntityTypeBuilder<OutboxMessage> builder)
@@ -23,7 +23,7 @@ public sealed class OutboxMessageConfig : IEntityTypeConfiguration<OutboxMessage
     }
 }
 
-// Inbox del consumidor: un MessageId procesado no se vuelve a aplicar (§10.5).
+// Inbox del consumidor: un MessageId procesado no se vuelve a aplicar (DESIGN.md §21.1).
 public sealed class EventoProcesadoConfig : IEntityTypeConfiguration<EventoProcesado>
 {
     public void Configure(EntityTypeBuilder<EventoProcesado> builder)

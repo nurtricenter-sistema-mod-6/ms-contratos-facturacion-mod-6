@@ -2,7 +2,7 @@
 
 namespace Contratos.Application.IntegrationEvents.Salientes;
 
-// BC3 -> consumidor externo (SISTEMA.md §9.3). `monto` es el Total, nunca el
+// BC3 -> consumidor externo (catálogo de eventos (ESTADO-IMPLEMENTACION.md §5)). `monto` es el Total, nunca el
 // subtotal; `moneda` viaja como string, excepción documentada al resto de
 // enums del contrato.
 public sealed record FacturaEmitidaIntegrationEvent(

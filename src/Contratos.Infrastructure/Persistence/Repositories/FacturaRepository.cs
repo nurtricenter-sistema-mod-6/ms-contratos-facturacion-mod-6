@@ -12,7 +12,7 @@ public sealed class FacturaRepository(ContratosDbContext dbContext) : IFacturaRe
     public async Task<Factura?> GetByIdAsync(Guid id, bool readOnly = false)
     {
         var facturaId = FacturaId.From(id);
-        // La navegación es el campo privado "_lineas" (§12.2 del maestro): la
+        // La navegación es el campo privado "_lineas" (DESIGN.md §14): la
         // propiedad pública Lineas está Ignore()-ada del modelo, así que el
         // Include va por el nombre de la navegación, no por expresión.
         var query = dbContext.Facturas.Include("_lineas").AsQueryable();

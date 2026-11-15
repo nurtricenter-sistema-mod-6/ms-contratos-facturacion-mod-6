@@ -24,7 +24,7 @@ public sealed class GetServiciosHandler(ContratosDbContext dbContext)
     // devuelve el servicio tal como lo devuelve su lectura).
     internal static async Task<List<ServicioDto>> ProyectarAsync(IQueryable<ServicioCatalogo> query, CancellationToken cancellationToken)
     {
-        // §12.5 del maestro: ".Value" sobre un id tipado con HasConversion no se
+        // DESIGN.md §14: ".Value" sobre un id tipado con HasConversion no se
         // traduce dentro de la expresión — se proyecta el id tipado completo y
         // se extrae el Guid en memoria, después de materializar.
         var proyectados = await query

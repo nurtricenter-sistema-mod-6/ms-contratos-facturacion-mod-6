@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Contratos.Infrastructure.Persistence.Configurations;
 
-// Read model, no agregado: sin DomainEvents, sin IRepository<T> (§12.9 del maestro).
+// Read model, no agregado: sin DomainEvents, sin IRepository<T> (DESIGN.md §14.5).
 public sealed class PacienteConocidoConfig : IEntityTypeConfiguration<PacienteConocido>
 {
     public void Configure(EntityTypeBuilder<PacienteConocido> builder)

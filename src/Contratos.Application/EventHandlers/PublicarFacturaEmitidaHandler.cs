@@ -6,7 +6,7 @@ using MediatR;
 namespace Contratos.Application.EventHandlers;
 
 // Política de §8.2: traductora pura. Aplana Total (Money) en monto + moneda
-// — publica el TOTAL, nunca el subtotal (SISTEMA.md §9.3).
+// — publica el TOTAL, nunca el subtotal (catálogo de eventos (ESTADO-IMPLEMENTACION.md §5)).
 public sealed class PublicarFacturaEmitidaHandler(
     IIntegrationEventPublisher integrationEventPublisher) : INotificationHandler<FacturaEmitida>
 {

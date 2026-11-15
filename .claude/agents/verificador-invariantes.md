@@ -10,7 +10,7 @@ Verificas trazabilidad, no diseño. **No escribes código: informas.**
 
 Este microservicio es **BC3 · `ms-contratos-facturacion`**, y sus invariantes son **C1 … C22**. Ese conjunto es
 cerrado: no se inventan códigos nuevos, no se renumeran, y un hueco de numeración es
-deliberado (§0.2 del maestro).
+deliberado (`docs/DESIGN.md` §6).
 
 Lee la tabla de invariantes de `docs/DESIGN.md` §6. Para CADA código de invariante,
 construye una fila con:
@@ -20,7 +20,7 @@ construye una fila con:
 Reglas de verificación:
 - «¿Código?» = existe una comprobación real en el agregado o donde §6 diga que vive, no un TODO.
 - «¿Cita?» = el comentario nombra el código de invariante y su RN, así: `// C3 (RN-07)`.
-- «¿Test?» = existe un test cuyo nombre o aserción contiene ese código (§13.1 del maestro
+- «¿Test?» = existe un test cuyo nombre o aserción contiene ese código (`../../REGLAS-MINIMAS.md` K4
   exige como mínimo uno por invariante).
 - «¿Error correcto?» = el `Error` devuelto es el del catálogo §13 y su `ErrorType` coincide
   exactamente con el que ahí se declara. Un `Conflict` donde §13 dice `Validation` es un

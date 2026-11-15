@@ -41,7 +41,7 @@ public sealed class ServicioCatalogoConfig : IEntityTypeConfiguration<ServicioCa
             .HasColumnName("activo")
             .IsRequired();
 
-        // C15/D-13: precio determinista por tipo — sin esto, dos servicios activos
+        // C15: precio determinista por tipo — sin esto, dos servicios activos
         // del mismo tipo dejan el precio contratado a merced del orden de inserción.
         builder.HasIndex(s => s.Tipo)
             .IsUnique()

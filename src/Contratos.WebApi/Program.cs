@@ -23,7 +23,7 @@ using Microsoft.IdentityModel.Tokens;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers()
-    // §12.11 del maestro: enums como string en mayúsculas, propiedades en
+    // DESIGN.md §9: enums como string en mayúsculas, propiedades en
     // camelCase. Sin el converter, un cuerpo como {"tipo":"CATERING"} se
     // rechaza con 400 antes de llegar al handler.
     .AddJsonOptions(options =>
@@ -48,8 +48,8 @@ builder.Services.AddScoped<IServicioCatalogoRepository, ServicioCatalogoReposito
 builder.Services.AddScoped<IPacienteConocidoStore, PacienteConocidoStore>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
-// SISTEMA.md §10.6 (Módulo 5): RabbitMQ con Transactional Outbox para publicar
-// y un consumidor con inbox idempotente en lugar de POST /api/integracion/*.
+// DESIGN.md §21 (Módulo 5): RabbitMQ con Transactional Outbox para publicar
+// y un consumidor con inbox idempotente: los eventos entrantes llegan por el bus.
 builder.Services.AddMensajeria(builder.Configuration);
 
 // Los handlers inyectan FacturacionOptions directamente, no IOptions<T>: se
@@ -66,7 +66,7 @@ builder.Services.AddHostedService<TareasProgramadasBackgroundService>();
 
 // Doble escaneo (§17 fase 5 del DESIGN): los command handlers viven en
 // Contratos.Application, los cinco query handlers en Contratos.Infrastructure
-// (§12.8 del maestro). Sin el segundo assembly, toda consulta responde
+// (DESIGN.md §10). Sin el segundo assembly, toda consulta responde
 // "No handler registered".
 builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(
     typeof(ContratarServicioCommand).Assembly,
@@ -167,7 +167,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-// §12.12 del maestro: migraciones automáticas en Development, resolviendo el
+// DESIGN.md §14: migraciones automáticas en Development, resolviendo el
 // DbContext desde un scope antes del pipeline HTTP. En Docker se activan con
 // Database:MigrarAlArrancar (el contenedor corre en Production).
 if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Database:MigrarAlArrancar", false))
@@ -177,7 +177,7 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Database:Migr
 }
 
 // Primero del pipeline: traduce cualquier fallo de abajo a {codigo, mensaje}
-// una sola vez (§12.1 del maestro, S19).
+// una sola vez (DESIGN.md §13, S19).
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // S19, S27: los errores del framework sin cuerpo (path inexistente, método no

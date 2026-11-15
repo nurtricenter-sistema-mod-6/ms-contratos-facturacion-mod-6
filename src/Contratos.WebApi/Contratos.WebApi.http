@@ -4,6 +4,6 @@
 GET {{Contratos.WebApi_HostAddress}}/health
 Accept: application/json
 
-### Sin token: 401 NO_AUTENTICADO (la demo completa está en demo/demo.http)
+### Sin token: 401 NO_AUTENTICADO
 GET {{Contratos.WebApi_HostAddress}}/api/servicios
 Accept: application/json

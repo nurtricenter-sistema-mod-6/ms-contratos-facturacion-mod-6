@@ -267,7 +267,7 @@ solo — viven en `Contratos.Application`.
 | **C14** | RN-20 | `CANCELADO` es terminal: no admite pago ni una segunda cancelación. | Agregado `Contrato` |
 | **C15** | RN-26 | El contrato copia el precio vigente del catálogo; el catálogo exige nombre y solo cambia precio si está activo. | Agregado `ServicioCatalogo` |
 | **C17** | RN-01 | Vigencia coherente: `FechaFin = FechaInicio + DuracionDias − 1`. | VO `Vigencia` |
-| **C18** | RN-25, §8 maestro | `Money` nunca negativo, moneda en la lista cerrada `{ BOB, USD }`, solo se suma entre la misma moneda. | VO `Money` |
+| **C18** | RN-25, DESIGN.md §5.4 | `Money` nunca negativo, moneda en la lista cerrada `{ BOB, USD }`, solo se suma entre la misma moneda. | VO `Money` |
 | **C19** | RN-25 | `LineaFactura` exige concepto y `Cantidad > 0`; su `Subtotal` se calcula, nunca se recibe. | Entidad `LineaFactura` |
 | **C20** | RN-18 | `Pago` exige `Monto > 0`; una referencia nula se normaliza a cadena vacía. | VO `Pago` |
 | **C21** | RN-06, RN-18 | `ControlAdicional` nace con `Cobro > 0` y sin pagar; se paga una sola vez. | Agregado `ControlAdicional` |
@@ -285,9 +285,9 @@ solo — viven en `Contratos.Application`.
 | **C7** | RN-06 | Se genera `ControlAdicional` cobrable solo si la evaluación es `CONTROL` y el paciente no tiene catering vigente ese día. | `ProcesarEvaluacionRegistradaCommandHandler` |
 | **C8** | RN-18 | Cancelar un contrato anula su factura solo si sigue `EMITIDA`. | `CancelarContratoCommandHandler` |
 | **C9** | RN-01 | No se contrata un servicio inactivo en el catálogo. | `ContratarServicioCommandHandler` |
-| **C10** | §9.5/§10 maestro | Máximo un `ControlAdicional` por `evaluacionId`. | `ProcesarEvaluacionRegistradaCommandHandler` + índice único en base de datos |
+| **C10** | DESIGN.md §9 | Máximo un `ControlAdicional` por `evaluacionId`. | `ProcesarEvaluacionRegistradaCommandHandler` + índice único en base de datos |
 | **C13** (monto exacto) | RN-18 | El pago cubre exactamente el total de la factura, en su misma moneda. | `RegistrarPagoCommandHandler` |
-| **C16** | RN-12, §12.9 maestro | `pacienteNombre` y `nroIdentificacion` salen de la réplica local, nunca de una consulta a BC1. | `PublicarServicioContratadoHandler` |
+| **C16** | RN-12, DESIGN.md §9.4 | `pacienteNombre` y `nroIdentificacion` salen de la réplica local, nunca de una consulta a BC1. | `PublicarServicioContratadoHandler` |
 
 ## 6. Endpoints de la API
 
@@ -368,16 +368,22 @@ idempotencia por `message_id`.
 
 | Evento | Destino | Se dispara |
 |---|---|---|
-| `ServicioContratado` | BC3 → BC1, BC2, BC4 | En el mismo commit que crea el contrato (`ContratarServicioCommandHandler`), una sola vez por contrato |
-| `FacturaEmitida` | BC3 → consumidor externo (hoy sin consumidor real) | En el mismo commit que emite la factura, tanto en una contratación como en un control adicional |
+| `servicio.contratado` | BC3 → BC4, BC2, BC5 | En el mismo commit que crea el contrato, una sola vez por contrato |
+| `factura.emitida` | BC3 → consumidor externo (informativo) | En el mismo commit que emite la factura: contratación, confirmación de un catering y control adicional |
+| `contrato.cancelado`, `contrato.completado`, `contrato.confirmado`, `contrato.anulado` | BC3 → BC4 y otros | Al cancelar, al cierre diario por vencimiento y en la saga de catering (S22) |
+
+Todos se escriben en `outbox_messages` en la misma transacción que el agregado y un relay los publica en RabbitMQ (exchange `nurtricenter.events`).
 
 ### Consume
 
-| Evento | Origen | Endpoint | Qué hace BC3 al recibirlo |
-|---|---|---|---|
-| `PacienteRegistrado` | BC1 → BC3 | `POST /api/integracion/paciente-registrado` | Crea o actualiza la réplica `PacienteConocido` con nombre y número de identificación |
-| `PlanAlimenticioAsignado` | BC2 → BC3 | `POST /api/integracion/plan-asignado` | Guarda `fechaInicio` y `duracionDias` en la réplica; es lo que después deriva la vigencia del catering (RN-01b) |
-| `EvaluacionRegistrada` | BC1 → BC3 | `POST /api/integracion/evaluacion-registrada` | Si es tipo `CONTROL` y el paciente no tiene catering vigente ese día, genera un `ControlAdicional` cobrable con su factura (HU-24) |
+| Evento (routing key) | Origen | Qué hace BC3 al recibirlo |
+|---|---|---|
+| `paciente.registrado` | BC1 → BC3 | Crea o actualiza la réplica `PacienteConocido` con nombre y número de identificación |
+| `plan_nutricional.creado` | BC2 → BC3 | Guarda `fechaInicio` y `duracionDias` en la réplica; es lo que después deriva la vigencia del catering (RN-01b) |
+| `evaluacion.registrada` | BC1 → BC3 | Si es tipo `CONTROL` y el paciente no tiene catering vigente ese día, genera un `ControlAdicional` cobrable con su factura (HU-24) |
+| `calendario.creado`, `calendario.rechazado` | BC4 → BC3 | Confirman (factura y `ACTIVO`) o anulan el catering pendiente (saga S22) |
+
+Los contratos campo a campo están en el catálogo `../../ESTADO-IMPLEMENTACION.md` §5 y el diseño en `docs/DESIGN.md` §9 y §21.
 
 ## 8. Puesta en marcha
 
@@ -398,11 +404,8 @@ y auditoría; requiere Docker, `dotnet test --filter Capa=Integracion`). Las mig
 
 ### Demo
 
-Con la API corriendo, abrir `demo/demo.http` (extensión REST Client de VS
-Code, o cualquier cliente `.http`) y ejecutar sus 20 pasos **en orden, de
-arriba abajo, contra base de datos limpia**: el archivo mismo advierte que el
-orden es parte de lo que demuestra. Cubre el camino feliz completo —
-catálogo, contratación de `CATERING` con vigencia derivada del plan, pago,
-cancelación, y el cobro automático de un control adicional (HU-24)— y los
-casos negativos C1, C2, C3, C4, C8, C10, C13, C18 y C21, cada uno con su
-código de error y su HTTP esperado documentados en el propio archivo.
+La demo de la defensa vive en la raíz del repositorio, no en este servicio: la colección Postman
+`ms-api-gateway/pruebas/postman/NUR-TRICENTER-Defensa.postman_collection.json` y el script
+`ms-api-gateway/pruebas/flujo-e2e.ps1` recorren el camino feliz completo (catálogo, contratación de
+`CATERING` con vigencia derivada del plan, pago, cancelación y el cobro automático de un control
+adicional, HU-24) y los casos negativos, todos a través del API Gateway.

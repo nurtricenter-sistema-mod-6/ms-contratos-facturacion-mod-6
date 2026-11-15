@@ -6,9 +6,9 @@ using Contratos.Infrastructure.Persistence;
 
 namespace Contratos.Infrastructure.Messaging;
 
-// Reemplaza a LoggingIntegrationEventPublisher (SISTEMA.md §10.6). No publica:
+// Reemplaza a LoggingIntegrationEventPublisher (DESIGN.md §21.1). No publica:
 // agrega la fila a OutboxMessages en el MISMO DbContext. Las políticas corren
-// dentro de UnitOfWork.CommitAsync, antes de SaveChangesAsync (§12.6), así que
+// dentro de UnitOfWork.CommitAsync, antes de SaveChangesAsync (DESIGN.md §14), así que
 // el evento se guarda atómicamente con los agregados. La publicación real a
 // RabbitMQ la hace OutboxPublisherBackgroundService.
 public sealed class OutboxIntegrationEventPublisher(ContratosDbContext dbContext) : IIntegrationEventPublisher

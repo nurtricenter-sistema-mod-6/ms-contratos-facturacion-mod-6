@@ -17,11 +17,11 @@ public sealed record Money
 
     public static Money Crear(decimal monto, string moneda)
     {
-        // C18 (RN-25, §8 del maestro): el monto nunca es negativo.
+        // C18 (RN-25, DESIGN.md §5.4): el monto nunca es negativo.
         if (monto < 0)
             throw new DomainException(MoneyErrors.MontoNegativo());
 
-        // C18 (RN-25, §8 del maestro): la moneda pertenece a la lista cerrada { BOB, USD }.
+        // C18 (RN-25, DESIGN.md §5.4): la moneda pertenece a la lista cerrada { BOB, USD }.
         if (string.IsNullOrWhiteSpace(moneda) || !MonedasValidas.Contains(moneda))
             throw new DomainException(MoneyErrors.MonedaInvalida());
 
@@ -32,7 +32,7 @@ public sealed record Money
 
     public Money Sumar(Money otro)
     {
-        // C18 (RN-25, §8 del maestro): solo se suma entre la misma moneda.
+        // C18 (RN-25, DESIGN.md §5.4): solo se suma entre la misma moneda.
         if (Moneda != otro.Moneda)
             throw new DomainException(MoneyErrors.MonedasIncompatibles());
 

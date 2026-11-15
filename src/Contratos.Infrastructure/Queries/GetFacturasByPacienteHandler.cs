@@ -14,7 +14,7 @@ public sealed class GetFacturasByPacienteHandler(ContratosDbContext dbContext)
     {
         var pacienteId = PacienteId.From(request.PacienteId);
 
-        // §12.5 del maestro: se proyecta el id tipado completo, no ".Value",
+        // DESIGN.md §14: se proyecta el id tipado completo, no ".Value",
         // dentro de la expresión traducida a SQL; el Guid se extrae después.
         var proyectados = await dbContext.Facturas
             .AsNoTracking()

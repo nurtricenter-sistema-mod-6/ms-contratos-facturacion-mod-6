@@ -67,7 +67,7 @@ public sealed class ContratarServicioCommandHandler(
         foreach (var vencido in vencidos)
             vencido.Completar(hoy);
 
-        // C3 (RN-19, INC-S10): la unicidad de "activo" solo aplica a CATERING,
+        // C3 (RN-19): la unicidad de "activo" solo aplica a CATERING,
         // comprobando además que la vigencia solape. Un pendiente también cuenta (S22).
         if (request.TipoServicio == TipoServicio.CATERING
             && await contratoRepository.ExisteCateringActivoParaPacienteAsync(pacienteId, vigencia.FechaInicio))

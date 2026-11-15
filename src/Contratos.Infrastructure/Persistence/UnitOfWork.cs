@@ -3,7 +3,7 @@ using MediatR;
 
 namespace Contratos.Infrastructure.Persistence;
 
-// §12.6 del maestro: recoge los DomainEvents del ChangeTracker, los limpia,
+// DESIGN.md §14: recoge los DomainEvents del ChangeTracker, los limpia,
 // los publica por MediatR y DESPUÉS hace SaveChangesAsync. El orden importa:
 // las políticas que reaccionan mutan entidades ya trackeadas por el mismo
 // DbContext, y esos cambios entran en el mismo SaveChanges.

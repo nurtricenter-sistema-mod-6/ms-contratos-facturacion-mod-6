@@ -10,7 +10,7 @@ namespace Contratos.Application.EventHandlers;
 
 // Política de §8.2: traductora pura, no muta estado. Reacciona al evento de
 // dominio ServicioContratado (Contrato.Contratar) y compone el evento de
-// integración de SISTEMA.md §9.2.
+// integración del catálogo de eventos (ESTADO-IMPLEMENTACION.md §5).
 public sealed class PublicarServicioContratadoHandler(
     IPacienteConocidoStore pacienteConocidoStore,
     IIntegrationEventPublisher integrationEventPublisher) : INotificationHandler<ServicioContratado>

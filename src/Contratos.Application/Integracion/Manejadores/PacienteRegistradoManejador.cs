@@ -5,8 +5,8 @@ using MediatR;
 
 namespace Contratos.Application.Integracion.Manejadores;
 
-// paciente.registrado (ms-pacientes-evaluacion): mismo comando que antes recibía
-// POST /api/integracion/paciente-registrado, ahora por RabbitMQ.
+// paciente.registrado (ms-pacientes-evaluacion): llega por RabbitMQ y se traduce
+// al comando ProcesarPacienteRegistradoCommand.
 public sealed class PacienteRegistradoManejador(ISender sender) : IManejadorEventoIntegracion
 {
     public string RoutingKey => "paciente.registrado";

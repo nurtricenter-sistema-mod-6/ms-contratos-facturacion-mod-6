@@ -5,14 +5,14 @@ using Npgsql;
 
 namespace Contratos.WebApi.Middleware;
 
-// §12.1 del maestro y DESIGN.md §13.4 (REGLAS-MINIMAS D2, S19): el único punto
+// DESIGN.md §13 y §13.4 (REGLAS-MINIMAS D2, S19): el único punto
 // donde una excepción se vuelve un error HTTP. Ninguna entrada del cliente
 // produce un 500 y todo error responde {codigo, mensaje}.
 // Los casos genéricos usan el catálogo común (S27, REGLAS-MINIMAS §2.2 D2.1).
 // - DomainException: su ErrorType decide el estado (NotFound y Problem: S27, 400 y 409;
 //   el 404 queda solo para un path inexistente, nunca 422).
 // - Cuerpo demasiado grande (Kestrel o límite de formulario): 413.
-// - ArgumentException: 400 VALOR_INVALIDO (INC-S2, Entity(Guid.Empty) de Joseco), sin
+// - ArgumentException: 400 VALOR_INVALIDO (DESIGN.md §13.5, Entity(Guid.Empty) de Joseco), sin
 //   el texto de la excepción.
 // - DbUpdateException: carrera contra un índice único o una FK -> 409; texto o
 //   número fuera de rango -> 400; token de concurrencia (saga) -> 409
@@ -45,9 +45,9 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
         }
         catch (ArgumentException ex)
         {
-            // Red de seguridad de INC-S2: Entity(Guid.Empty) del núcleo lanza
+            // Red de seguridad (DESIGN.md §13.5): Entity(Guid.Empty) del núcleo lanza
             // ArgumentException, no DomainException.
-            logger.LogWarning(ex, "ArgumentException traducida a 400 (INC-S2)");
+            logger.LogWarning(ex, "ArgumentException traducida a 400 (DESIGN.md §13.5)");
             await EscribirAsync(context, ErroresGenericos.ValorInvalido);
         }
         catch (DbUpdateConcurrencyException ex)

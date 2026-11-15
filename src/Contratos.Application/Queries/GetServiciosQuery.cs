@@ -4,7 +4,7 @@ using MediatR;
 namespace Contratos.Application.Queries;
 
 // El record vive en Application, el handler en Infrastructure/Queries/
-// (§12.8 del maestro): necesita LINQ y EF Core directos.
+// (DESIGN.md §10): necesita LINQ y EF Core directos.
 public sealed record GetServiciosQuery(bool? SoloActivos) : IRequest<IReadOnlyCollection<ServicioDto>>;
 
 public sealed record ServicioDto(

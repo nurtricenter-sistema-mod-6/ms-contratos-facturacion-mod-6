@@ -32,7 +32,7 @@ public sealed class ProcesarEvaluacionRegistradaCommandHandler(
             return;
 
         // C7, primera condición: solo CONTROL cobra. Comparar con == contra el
-        // literal haría que "Control" no generara cobro (desviación D-07).
+        // literal haría que "Control" no generara cobro (DESIGN.md §5.5).
         if (!string.Equals(request.Tipo, "CONTROL", StringComparison.OrdinalIgnoreCase))
             return;
 

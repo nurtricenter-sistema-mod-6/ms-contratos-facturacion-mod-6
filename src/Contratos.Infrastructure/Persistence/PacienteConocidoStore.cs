@@ -7,7 +7,7 @@ namespace Contratos.Infrastructure.Persistence;
 
 // Persiste directamente contra el DbContext, fuera del UnitOfWork: el read
 // model no es un agregado, no emite eventos de dominio y el ChangeTracker
-// no le aporta nada (§9.4, §12.9 del maestro).
+// no le aporta nada (DESIGN.md §9.4 y §14.5).
 public sealed class PacienteConocidoStore(ContratosDbContext dbContext) : IPacienteConocidoStore
 {
     public async Task<PacienteConocido?> GetByIdAsync(PacienteId pacienteId)

@@ -19,7 +19,7 @@ public sealed class ServicioCatalogoRepository(ContratosDbContext dbContext) : I
 
     public async Task AddAsync(ServicioCatalogo entity) => await dbContext.ServiciosCatalogo.AddAsync(entity);
 
-    // C9, y resolución del cobro de un control adicional (C7). D-13: filtra por
+    // C9, y resolución del cobro de un control adicional (C7). Filtra por
     // Activo — sin este filtro, con dos servicios del mismo tipo el precio
     // contratado depende del orden de inserción.
     public async Task<ServicioCatalogo?> GetByTipoAsync(TipoServicio tipo)

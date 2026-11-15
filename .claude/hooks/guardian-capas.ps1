@@ -1,6 +1,6 @@
 # guardian-capas.ps1  ·  PreToolUse sobre Edit|Write
 # Impide escribir dependencias de infraestructura dentro de la capa Domain.
-# Clean Architecture (SISTEMA.md 11.1): Domain no conoce a nadie salvo Joseco.DDD.Core.
+# Clean Architecture (REGLAS-MINIMAS.md §1): Domain no conoce a nadie salvo Joseco.DDD.Core.
 $ErrorActionPreference = 'Stop'
 $payload = [Console]::In.ReadToEnd() | ConvertFrom-Json
 
@@ -31,15 +31,15 @@ foreach ($p in $prohibidos) {
             hookSpecificOutput = @{
                 hookEventName            = 'PreToolUse'
                 permissionDecision       = 'deny'
-                permissionDecisionReason = "Regla de dependencias (SISTEMA.md 11.1): la capa Domain no puede referenciar infraestructura. Se intento escribir '$ns' en $ruta. Si esto de verdad hace falta, es una incoherencia: registrala en docs/INCOHERENCIAS.md y para."
+                permissionDecisionReason = "Regla de dependencias (REGLAS-MINIMAS.md §1): la capa Domain no puede referenciar infraestructura. Se intento escribir '$ns' en $ruta. Si esto de verdad hace falta, es una incoherencia: registrala en docs/INCOHERENCIAS.md y para."
             }
         } | ConvertTo-Json -Depth 5
         exit 0
     }
 }
 
-# DateTime.Now en Domain: no se bloquea, se avisa (SISTEMA.md 12.11)
+# DateTime.Now en Domain: no se bloquea, se avisa (DESIGN.md §9.3)
 if ($contenido -match 'DateTime\.Now') {
-    @{ systemMessage = "Aviso: DateTime.Now en la capa Domain. SISTEMA.md 12.11 exige UtcNow, y lo deterministico es recibir la fecha por parametro." } | ConvertTo-Json
+    @{ systemMessage = "Aviso: DateTime.Now en la capa Domain. DESIGN.md §9.3: el dominio no usa DateTime.Now ni UtcNow; recibe la fecha por parametro." } | ConvertTo-Json
 }
 exit 0

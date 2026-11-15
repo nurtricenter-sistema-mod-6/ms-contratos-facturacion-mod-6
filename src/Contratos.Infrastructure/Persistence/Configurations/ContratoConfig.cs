@@ -81,7 +81,7 @@ public sealed class ContratoConfig : IEntityTypeConfiguration<Contrato>
             });
         });
 
-        // C3/RN-19 (D-05): respaldo físico único. C12 (proceso diario, S16, y la
+        // C3/RN-19 (DESIGN.md §14.3): respaldo físico único. C12 (proceso diario, S16, y la
         // red de seguridad al recontratar) garantiza que ningún contrato vencido
         // conserva ACTIVO. Un catering PENDIENTE_CONFIRMACION también ocupa el
         // lugar (S22).
