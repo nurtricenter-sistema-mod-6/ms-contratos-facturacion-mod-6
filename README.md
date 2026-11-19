@@ -249,7 +249,7 @@ propio `Money`, no un enum de C#. `PacienteConocido` (read model de
 `Contratos.Application`) y los eventos de dominio quedan fuera a propósito:
 esta es solo la capa `Contratos.Domain`.
 
-## 5. Invariantes (C1–C22)
+## 5. Invariantes (C1–C23)
 
 Doce se hacen cumplir dentro de `Contratos.Domain`. Las once restantes son de
 **orquestación** (§6.1 de `docs/DESIGN.md`): cruzan agregados, el repositorio
@@ -272,6 +272,7 @@ solo — viven en `Contratos.Application`.
 | **C20** | RN-18 | `Pago` exige `Monto > 0`; una referencia nula se normaliza a cadena vacía. | VO `Pago` |
 | **C21** | RN-06, RN-18 | `ControlAdicional` nace con `Cobro > 0` y sin pagar; se paga una sola vez. | Agregado `ControlAdicional` |
 | **C22** | — | Ningún identificador tipado admite `Guid.Empty`. | VOs de ID |
+| **C23** | RN-05, RN-19 | Saga de catering (S22): el catering nace `PENDIENTE_CONFIRMACION` y se confirma (`ACTIVO`) o se anula (`ANULADO`) una sola vez. | Agregado `Contrato` |
 
 ### Invariantes de orquestación (Application)
 
@@ -388,7 +389,7 @@ Los contratos campo a campo están en el catálogo `../../ESTADO-IMPLEMENTACION.
 ## 8. Puesta en marcha
 
 ```bash
-docker compose up -d          # PostgreSQL — contenedor nur-tricenter-postgres, puerto 5432
+docker compose up -d          # contratos_db (host 5435) y contratos_api (5030); necesita la red nurtricenter_net
 dotnet build
 dotnet test
 dotnet run --project src/Contratos.WebApi     # http://localhost:5030/swagger

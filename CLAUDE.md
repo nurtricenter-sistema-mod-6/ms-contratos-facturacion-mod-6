@@ -43,7 +43,7 @@ Solo el usuario decide una incoherencia. Cuando lo haga, se anota su decisión e
   indica si es del agregado, del VO, de la entidad hija o del handler. No se
   mueven de sitio. Cada comprobación cita su código: `// C11 (RN-25)`.
 - **Los códigos no se inventan ni se renumeran.** RN-xx y HU-xx salen del caso de estudio (`../../CASO-DE-ESTUDIO.md`) y de
-  docs/DESIGN.md §4; C1–C22 de docs/DESIGN.md §6. Si falta uno, es una incoherencia.
+  docs/DESIGN.md §4; C1–C23 de docs/DESIGN.md §6. Si falta uno, es una incoherencia.
 - **Regla de dependencias:** Domain ← Application ← Infrastructure ← WebApi.
   `Domain` referencia únicamente `Joseco.DDD.Core`; nada de EF Core, HTTP ni
   MediatR, salvo los `record : DomainEvent`.
@@ -191,8 +191,8 @@ dotnet ef migrations add <Nombre> --project src/Contratos.Infrastructure --start
 dotnet format
 ```
 
-PostgreSQL en Docker: contenedor `nur-tricenter-postgres`, base `contratos_db`,
-puerto 5432. La API escucha en **5030**.
+`docker compose up -d` levanta `contratos_db` (PostgreSQL, base `contratos_db`, puerto host
+5435) y `contratos_api`. La API escucha en **5030**.
 
 ## Commits
 

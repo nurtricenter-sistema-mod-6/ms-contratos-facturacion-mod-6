@@ -3,7 +3,7 @@
 **Bounded Context:** BC3 — Contratos y Facturación · **Subdominio:** Genérico · **Puerto host:** 5030
 **Stack:** .NET 10 (C# 13), EF Core 10, PostgreSQL 16 (`contratos_db`), MediatR 12.5.0, `Joseco.DDD.Core` 1.0.2
 **Prefijo de invariantes:** `C` · **Aggregate Roots:** `ServicioCatalogo`, `Contrato`, `Factura`, `ControlAdicional`
-**Última verificación contra el código:** commit `d265fa2` (rama `feat/plan-adecuacion`), con los cambios de P9 sin confirmar
+**Última verificación contra el código:** commit `7ae0173` (rama `feat/plan-adecuacion`)
 
 Este documento es la especificación de `ms-contratos-facturacion` **tal como está hoy**. El orden de autoridad es el de `../../../CLAUDE.md` §1: la guía raíz, `../../../REGLAS-MINIMAS.md` (reglas comunes `A, D, M, S, H, K`, citadas aquí por su código), el catálogo de eventos de integración en `../../../ESTADO-IMPLEMENTACION.md` §5 y, para el interior del servicio, este documento. El negocio (`RN-xx`, `HU-xx`) está en `../../../CASO-DE-ESTUDIO.md`. Las contradicciones se registran en `../../../INCOHERENCIAS.md`.
 
@@ -83,7 +83,7 @@ Esa misma clasificación explica dos ausencias deliberadas frente a BC2 (núcleo
 | Aggregate Roots | `ServicioCatalogo`, `Contrato`, `Factura`, `ControlAdicional` — **cuatro**, el número más alto del sistema |
 | Entidad hija | `LineaFactura` (dentro de `Factura`) |
 | Read model | `PacienteConocido` (no es agregado, §9.4) |
-| Prefijo de invariantes | `C` — C1 … C22 |
+| Prefijo de invariantes | `C` — C1 … C23 |
 | Base de datos | `contratos_db` (PostgreSQL 16) |
 | Puerto | 5030 |
 | Historias cubiertas | HU-19, HU-20, HU-21, HU-22, HU-23, HU-24 |
@@ -272,9 +272,12 @@ classDiagram
         +DateOnly FechaContratacion
         +Vigencia Vigencia
         +EstadoContrato Estado
-        +FacturaId FacturaId
-        +Pago Pago
-        +Contratar(contratoId, pacienteId, servicio, vigencia, facturaId)$ Contrato
+        +FacturaId? FacturaId
+        +Pago? Pago
+        +Contratar(contratoId, pacienteId, servicio, vigencia, facturaId, hoy)$ Contrato
+        +ContratarCatering(contratoId, pacienteId, servicio, vigencia, hoy)$ Contrato
+        +Confirmar(facturaId) void
+        +Anular(motivo, descripcion) void
         +RegistrarPago(pago) void
         +Cancelar() void
         +Completar(hoy) void
@@ -295,7 +298,7 @@ classDiagram
         +Money Impuesto
         +Money Total
         +EstadoFactura Estado
-        +Emitir(pacienteId, origen, referenciaId, lineas, pctImpuesto)$ Factura
+        +Emitir(pacienteId, origen, referenciaId, detalles, pctImpuesto, fecha)$ Factura
         +MarcarPagada() void
         +Anular() void
     }
@@ -344,6 +347,7 @@ classDiagram
         <<Value Object>>
         +decimal Monto
         +string Moneda
+        +Crear(monto, moneda)$ Money
         +Sumar(otro) Money
         +PorPorcentaje(pct) Money
         +Cero(moneda)$ Money
@@ -405,9 +409,17 @@ classDiagram
 
     class EstadoContrato {
         <<Enumeration>>
+        PENDIENTE_CONFIRMACION
         ACTIVO
         COMPLETADO
         CANCELADO
+        ANULADO
+    }
+
+    class MotivoAnulacion {
+        <<Enumeration>>
+        CALENDARIO_RECHAZADO
+        TIMEOUT
     }
 
     class EstadoFactura {
@@ -424,7 +436,7 @@ classDiagram
     }
 
     class Moneda {
-        <<Enumeration>>
+        <<Lista cerrada en Money>>
         BOB
         USD
     }
@@ -437,7 +449,8 @@ classDiagram
     Contrato "1" *-- "1" Vigencia : Vigencia
     Contrato "1" *-- "0..1" Pago : Pago
     Contrato "1" ..> "1" EstadoContrato : estado
-    Contrato "1" ..> "1" Factura : FacturaId
+    Contrato "1" ..> "0..1" Factura : FacturaId
+    Contrato "1" ..> "1" MotivoAnulacion : al anular
     Contrato "1" ..> "0..*" ServicioContratado : emite
 
     Factura "1" *-- "1..*" LineaFactura : Lineas
@@ -527,13 +540,13 @@ Todos son `record` de un solo campo `Guid`, con constructor privado, `New()` par
 ```csharp
 private static readonly HashSet<string> MonedasValidas = ["BOB", "USD"];
 
-if (string.IsNullOrWhiteSpace(moneda) || !MonedasValidas.Contains(moneda))
-    throw new DomainException(MoneyErrors.MonedaInvalida());   // C18_MONEY_MONEDA_INVALIDA
 if (monto < 0)
     throw new DomainException(MoneyErrors.MontoNegativo());    // C18_MONEY_MONTO_NEGATIVO
+if (string.IsNullOrWhiteSpace(moneda) || !MonedasValidas.Contains(moneda))
+    throw new DomainException(MoneyErrors.MonedaInvalida());   // C18_MONEY_MONEDA_INVALIDA
 ```
 
-`Money` expone además `Sumar(otro)` —que exige misma moneda—, `PorPorcentaje(pct)` —que redondea a dos decimales con `MidpointRounding.AwayFromZero`—, la factoría `Cero(moneda)` y `Clonar()`.
+`Money` se construye con la factoría `Crear(monto, moneda)` y expone además `Sumar(otro)` —que exige misma moneda—, `PorPorcentaje(pct)` —que redondea a dos decimales con `MidpointRounding.AwayFromZero`—, la factoría `Cero(moneda)` y `Clonar()`.
 
 **`Money` se mapea con `OwnsOne` a dos columnas, jamás a una.** Lo fija la convención de persistencia (§14.4) y aquí es especialmente sensible: una factura es un documento monetario, y un importe sin moneda es un dato corrupto. El mapeo aplica a `ServicioCatalogo.PrecioVigente`, `Servicio.Precio`, `LineaFactura.PrecioUnitario`, `Factura.Subtotal`, `.Impuesto`, `.Total`, `Pago.Monto` y `ControlAdicional.Cobro`: **ocho instancias de `Money` en cinco tablas**.
 
@@ -543,7 +556,7 @@ if (monto < 0)
 ServicioCatalogo.PrecioVigente ──Clonar()──> Servicio.Precio ──Clonar()──> LineaFactura.PrecioUnitario
 ```
 
-Reutilizar la misma instancia de `Money` entre esos tres dueños deja las columnas en `null` para dos de ellos, sin error visible hasta que PostgreSQL rechaza el `NOT NULL`, y **ningún test unitario en memoria lo detecta**. Por eso el clonado es una regla de escritura explícita y no una expectativa: `ObtenerServicioParaContrato()` clona, y el handler vuelve a clonar al construir la línea de factura.
+Reutilizar la misma instancia de `Money` entre esos tres dueños deja las columnas en `null` para dos de ellos, sin error visible hasta que PostgreSQL rechaza el `NOT NULL`, y **ningún test unitario en memoria lo detecta**. Por eso el clonado es una regla de escritura explícita y no una expectativa: `ObtenerServicioParaContrato()` clona, `Contrato.Contratar`/`ContratarCatering` clonan el `Servicio` que reciben, y `Factura.Emitir` vuelve a clonar el precio de cada `DetalleLinea` al construir la `LineaFactura`.
 
 **`Vigencia` y la aritmética de los bordes.** `FechaFin = FechaInicio + DuracionDias − 1` es la única definición correcta: un catering de 15 días que empieza el 1 termina el 15, no el 16. `Vigencia.Desde(fechaInicio, duracionDias)` es la factoría que se usa siempre; el constructor completo existe para reconstruir desde la base y valida la coherencia de los tres campos. `EstaVigenteEn(fecha)` devuelve verdadero en **ambos bordes**.
 
@@ -626,8 +639,8 @@ Prefijo `C`, numeración estable y no reutilizable: los códigos no se renumeran
 | **C1** | Solo se contrata para un **paciente conocido**: debe existir su `PacienteConocido`, alimentado por `PacienteRegistrado`. | Handler `ContratarServicioCommandHandler` — Application | RN-05 | `C1_PACIENTE_DESCONOCIDO` · `Validation` · 400 |
 | **C2** | Contratar `CATERING` exige que el paciente tenga **plan alimenticio activo** replicado. | Handler `ContratarServicioCommandHandler` — Application | RN-03, RN-01b | `C2_SIN_PLAN_ACTIVO` · `Validation` · 400 |
 | **C3** | Máximo **un contrato `CATERING` `ACTIVO` o `PENDIENTE_CONFIRMACION` por paciente** (S22), comprobando además que la vigencia **solape**. **No aplica a `EVALUACION` ni a `ASESORAMIENTO`**: RN-19 exige la unicidad solo para catering, y un paciente puede contratar varias evaluaciones (§6.1). | Handler `ContratarServicioCommandHandler` — Application **y** índice único filtrado en base de datos | RN-19 | `C3_CATERING_YA_ACTIVO` · `Conflict` · 409 |
-| **C4** | Un contrato de catering dura **15 o 30 días** (`DuracionDias ∈ {15, 30}`). La vigencia se deriva del plan activo: `fechaInicio` y `duracionDias` se copian de la réplica y el cliente no envía fechas (RN-01b, en el handler). | **Agregado `Contrato` — Domain**, en `ContratarCatering` (S16, plan de adecuación; antes vivía en el handler) | RN-01b, RN-01 | `C4_DURACION_INVALIDA` · `Validation` · 400 |
-| **C5** | **Todo contrato `ACTIVO` tiene su factura, emitida en el mismo commit que lo activa**, con el precio que quedó copiado del catálogo al contratar. `EVALUACION` y `ASESORAMIENTO` se facturan al contratar; el catering, **al confirmarse** el calendario (S22, INC-1). Un catering `PENDIENTE_CONFIRMACION` o `ANULADO` no tiene factura. | Handlers `ContratarServicioCommandHandler` y `ConfirmarContratoCateringCommandHandler` + `UnitOfWork` — Application | RN-05 | — (garantía estructural: falla el commit completo) |
+| **C4** | Un contrato de catering dura **15 o 30 días** (`DuracionDias ∈ {15, 30}`). La vigencia se deriva del plan activo: `fechaInicio` y `duracionDias` se copian de la réplica y el cliente no envía fechas (RN-01b, en el handler). | **Agregado `Contrato` — Domain**, en `ContratarCatering` (S16) | RN-01b, RN-01 | `C4_DURACION_INVALIDA` · `Validation` · 400 |
+| **C5** | **Todo contrato `ACTIVO` tiene su factura, emitida en el mismo commit que lo activa**, con el precio que quedó copiado del catálogo al contratar. `EVALUACION` y `ASESORAMIENTO` se facturan al contratar; el catering, **al confirmarse** el calendario (S22). Un catering `PENDIENTE_CONFIRMACION` o `ANULADO` no tiene factura. | Handlers `ContratarServicioCommandHandler` y `ConfirmarContratoCateringCommandHandler` + `UnitOfWork` — Application | RN-05 | — (garantía estructural: falla el commit completo) |
 | **C6** | La factura pasa a `PAGADA` **solo desde** `EMITIDA`, y a `ANULADA` **solo desde** `EMITIDA`. Ambos son terminales. | Agregado `Factura` — **Domain** | RN-18 | `C6_ESTADO_FACTURA_INVALIDO` · `Conflict` · 409 |
 | **C7** | Se genera `ControlAdicional` cobrable **solo si** el tipo de evaluación es `CONTROL` **y** el paciente **no** tiene catering vigente en la fecha de la evaluación. | Handler `ProcesarEvaluacionRegistradaCommandHandler` — Application | RN-06 | — (no generar no es error: responde 200) |
 | **C8** | Cancelar un contrato anula su factura **solo si está `EMITIDA`**. Una factura `PAGADA` permanece `PAGADA`. | Handler `CancelarContratoCommandHandler` — Application | RN-18 | — (rama condicional, no error) |
@@ -654,8 +667,8 @@ Prefijo `C`, numeración estable y no reutilizable: los códigos no se renumeran
 | Invariante | Por qué el agregado no puede | Qué necesita |
 |---|---|---|
 | C1 | `Contrato` no conoce la réplica de pacientes | Lectura de `IPacienteConocidoStore` |
-| C2 (y la derivación de la vigencia, RN-01b) | La vigencia del catering vive en la réplica del plan, no en el contrato | Lectura de `IPacienteConocidoStore`. La regla 15/30 (C4) ya no está aquí: la comprueba el agregado (S16) |
-| C3 | Es una regla sobre **el conjunto** de contratos de un paciente | `IContratoRepository.ExisteCateringActivoParaPacienteAsync` / `ExisteContratoActivoParaPacienteYTipoAsync` |
+| C2 (y la derivación de la vigencia, RN-01b) | La vigencia del catering vive en la réplica del plan, no en el contrato | Lectura de `IPacienteConocidoStore`. La regla 15/30 (C4) la comprueba el agregado (S16) |
+| C3 | Es una regla sobre **el conjunto** de contratos de un paciente | `IContratoRepository.ExisteCateringActivoParaPacienteAsync` |
 | C5 | Es una regla sobre dos agregados a la vez (`Contrato` y `Factura`) | Un solo `UnitOfWork.CommitAsync`, al contratar o al confirmar el catering |
 | C7 | Cruza `ControlAdicional`, `Contrato` y `ServicioCatalogo` | Tres repositorios |
 | C8 | Cruza `Contrato` y `Factura` | Dos repositorios |
@@ -666,11 +679,11 @@ Prefijo `C`, numeración estable y no reutilizable: los códigos no se renumeran
 
 **Su error se cataloga igualmente en el vocabulario `C` del dominio.** Es válido que un `*Errors` declare errores que solo se lanzan desde handlers de Application: que un error esté catalogado en el dominio **no** significa que el agregado lo garantice. La razón para catalogarlos con el mismo prefijo es la trazabilidad: `C3_CATERING_YA_ACTIVO` se lee en un log y se encuentra en un segundo en esta tabla, en la de §13 y en la de §16, sin que haga falta saber en qué capa vive. Lo que este documento sí hace es decir, para cada invariante, **dónde** se hace cumplir realmente: la columna «Dónde se hace cumplir» de §6 es normativa.
 
-Las clases que los declaran viven en `Contratos.Application`: `ContratosErrors` (C1, C2, C3, C13 parcial), `CatalogoErrors` (C9), `ControlesErrors` y `FacturasErrors` (búsquedas). Las de `Contratos.Domain` son `ContratoErrors` (C4, C12, C13 parcial, C14, C23), `FacturaErrors`, `ServicioCatalogoErrors`, `ControlAdicionalErrors`, `MoneyErrors`, `VigenciaErrors`, `PagoErrors`, `LineaFacturaErrors` y `ServicioErrors`.
+Las clases que los declaran viven en `Contratos.Application/Errors/`: `ContratosErrors` (C1, C2, C3, C13 parcial, `CONTRATO_NO_ENCONTRADO`, `PACIENTE_SIN_REPLICA`), `CatalogoErrors` (C9, `C15_SERVICIO_TIPO_YA_ACTIVO`, `SERVICIO_NO_ENCONTRADO`, `CATALOGO_MAL_CONFIGURADO`), `ControlesErrors` y `FacturasErrors` (búsquedas). Las de `Contratos.Domain` son `ContratoErrors` (C4, C12, C13 parcial, C14, C23), `FacturaErrors`, `ServicioCatalogoErrors` (que usan también el VO `Servicio`), `ControlAdicionalErrors`, `MoneyErrors`, `VigenciaErrors`, `PagoErrors` y `LineaFacturaErrors`; `ID_INVALIDO` lo construye `TypedIdValidator`.
 
 ### 6.2 Las cuatro invariantes que hay que entender bien
 
-**C5 — facturación al momento de contratar (RN-05).** Es la frase literal del caso de estudio. Para `EVALUACION` y `ASESORAMIENTO` la factura se construye **antes** que el contrato —porque el contrato necesita su `FacturaId`— y ambos se confirman en un único `SaveChanges`. Para el **catering** la contratación termina cuando BC4 confirma que puede entregar (saga S22, §21.4): la factura se emite en el mismo commit que pasa el contrato a `ACTIVO`, que sigue siendo «al momento de la contratación». Así nunca hay que compensar una factura ya emitida si el calendario se rechaza (decisión del usuario, L14; INC-1). En los dos casos, si algo falla no queda ni contrato activo ni factura.
+**C5 — facturación al momento de contratar (RN-05).** Es la frase literal del caso de estudio. Para `EVALUACION` y `ASESORAMIENTO` la factura se construye **antes** que el contrato —porque el contrato necesita su `FacturaId`— y ambos se confirman en un único `SaveChanges`. Para el **catering** la contratación termina cuando BC4 confirma que puede entregar (saga S22, §21.4): la factura se emite en el mismo commit que pasa el contrato a `ACTIVO`, que sigue siendo «al momento de la contratación». Así nunca hay que compensar una factura ya emitida si el calendario se rechaza. En los dos casos, si algo falla no queda ni contrato activo ni factura.
 
 **C7 — el control se cobra aparte solo sin catering (RN-06).** Sostiene HU-22 y HU-24, y tiene **dos condiciones que se confunden con facilidad**:
 
@@ -683,7 +696,7 @@ El resultado de «no cobrar» es un **efecto nulo, no un error**: BC3 no puede r
 
 **C4 — RN-01b, la duración no se elige.** `ContratarServicioCommand` **no tiene campos de fecha para catering**. El handler lee `PlanFechaInicio` y `PlanDuracionDias` de `PacienteConocido` y construye `Vigencia.Desde(fechaInicio, duracionDias)`; si la réplica no tiene esas fechas, es `C2_SIN_PLAN_ACTIVO` (S19: nunca un 500). La regla 15/30 la comprueba **el agregado** en `Contrato.ContratarCatering` (S16): si la duración no es 15 ni 30, falla con `C4_DURACION_INVALIDA` en vez de crear una vigencia arbitraria: un catering de 22 días sería catering sin recetas para siete de ellos. Es la invariante que mantiene alineados BC2, BC3 y BC4. El cálculo exacto está en §9.2.
 
-**C3 — RN-19, un contrato activo por paciente y servicio.** Se valida en el handler, que da el mensaje correcto, **y** se respalda con un índice único filtrado en base de datos, que cubre la carrera entre dos contrataciones concurrentes (§14.3, defensa en profundidad). El índice cubre `ACTIVO` y `PENDIENTE_CONFIRMACION` (S22) y es viable porque C12 —el proceso diario y, como red de seguridad, el cierre al recontratar— garantiza que ningún contrato vencido conserve `estado = 'ACTIVO'` en el instante en que se intenta recontratar. Para catering el handler comprueba además el **solape de vigencias**, porque la pregunta comercial real es «¿tiene catering el día en que empezaría el nuevo?», más estricta que la del índice.
+**C3 — RN-19, un catering activo por paciente.** Se valida en el handler, que da el mensaje correcto, **y** se respalda con un índice único filtrado en base de datos, que cubre la carrera entre dos contrataciones concurrentes (§14.3, defensa en profundidad). El índice cubre `ACTIVO` y `PENDIENTE_CONFIRMACION` (S22) y es viable porque C12 —el proceso diario y, como red de seguridad, el cierre al recontratar— garantiza que ningún contrato vencido conserve `estado = 'ACTIVO'` en el instante en que se intenta recontratar. Para catering el handler comprueba además el **solape de vigencias**, porque la pregunta comercial real es «¿tiene catering el día en que empezaría el nuevo?», más estricta que la del índice.
 
 ---
 
@@ -938,7 +951,7 @@ vigencia       := Vigencia.Desde(fechaInicio, duracionDias)
 
 Ejemplo: un plan de **15 días** que empieza el **2026-09-07** produce una vigencia `2026-09-07 … 2026-09-21`, quince días contados con ambos bordes incluidos. Un plan de **30 días** desde la misma fecha produce `2026-09-07 … 2026-10-06`. **El `−1` es la definición de la regla:** sin él, un catering de 15 días abarcaría dieciséis fechas y el último día no tendría recetas asignadas en el plan de BC2. `EstaVigenteEn` devuelve verdadero en `FechaInicio` y en `FechaFin`, y falso el día siguiente.
 
-`PlanAlimenticioAsignadoIntegrationEvent` (con `DiaDetalle`, `TiempoDetalle` y `RecetaDetalle`) es el record tipado del contrato anterior del plan; se conserva con sus tests pero ya no lo consume ningún manejador (§19, DV-1).
+`PlanAlimenticioAsignadoIntegrationEvent` (con `DiaDetalle`, `TiempoDetalle` y `RecetaDetalle`) es un record tipado del plan que se conserva con sus tests, pero ningún manejador lo consume (§19, DV-1).
 
 #### `evaluacion.registrada` — BC1 → BC3
 
@@ -968,7 +981,7 @@ Manejador: `EvaluacionRegistradaManejador` → `ProcesarEvaluacionRegistradaComm
 
 #### `calendario.creado` y `calendario.rechazado` — BC4 → BC3 (saga, S22)
 
-`CalendarioCreadoManejador` y `CalendarioRechazadoManejador` (payload en snake_case) envían `ConfirmarContratoCateringCommand` y `AnularContratoCateringCommand`. Solo leen `contrato_id` (y `motivo_codigo`/`motivo` en el rechazo). El detalle del flujo, el caso `contrato_id` nulo (INC-4) y el TIMEOUT están en §21.4.
+`CalendarioCreadoManejador` y `CalendarioRechazadoManejador` (payload en snake_case) envían `ConfirmarContratoCateringCommand` y `AnularContratoCateringCommand`. Solo leen `contrato_id` (y `motivo_codigo`/`motivo` en el rechazo). El detalle del flujo, el caso `contrato_id` nulo (§21.2) y el TIMEOUT están en §21.4.
 
 ### 9.3 Correlación, idempotencia y serialización
 
@@ -1033,7 +1046,7 @@ Toda consulta usa `AsNoTracking()` y devuelve **DTOs**, nunca entidades de domin
 | `ProcesarPacienteRegistradoCommand` | `ProcesarPacienteRegistradoCommandHandler` | `PacienteConocido` (read model) | Idempotencia por `pacienteId` (§9.3) |
 | `ProcesarPlanAsignadoCommand` | `ProcesarPlanAsignadoCommandHandler` | `PacienteConocido` (read model) | Idempotencia por `pacienteId + planId` (§9.3) |
 | `ProcesarEvaluacionRegistradaCommand` | `ProcesarEvaluacionRegistradaCommandHandler` | `ControlAdicional` (crea) + `Factura` (crea) + `Contrato` (lee) + `ServicioCatalogo` (lee) | **C7, C10** |
-| `ConfirmarContratoCateringCommand` | `ConfirmarContratoCateringCommandHandler` (`Application/Saga/`) | `Contrato` + `Factura` (crea) + `ServicioCatalogo` | **C5, C23**; sin efecto si el contrato es desconocido o no está pendiente |
+| `ConfirmarContratoCateringCommand` | `ConfirmarContratoCateringCommandHandler` (`Application/Saga/`) | `Contrato` + `Factura` (crea, con el precio congelado en `Contrato.Servicio`) | **C5, C23**; sin efecto si el contrato es desconocido o no está pendiente |
 | `AnularContratoCateringCommand` | `AnularContratoCateringCommandHandler` (`Application/Saga/`) | `Contrato` | **C23**; sin efecto si el contrato es desconocido o no está pendiente |
 | `AnularContratosSinRespuestaCommand` | `AnularContratosSinRespuestaCommandHandler` (`Application/Saga/`) | `Contrato` | TIMEOUT de la saga (`Saga:TimeoutMinutos`); lo envía el proceso programado |
 | `CompletarContratosVencidosCommand` | `CompletarContratosVencidosCommandHandler` (`Application/Contratos/`) | `Contrato` | **C12**; cierre diario (S16) |
@@ -1137,7 +1150,7 @@ El `estado` del query string se contrasta contra el **estado derivado**, no cont
 
 Los dos `GET` devuelven **lista vacía y 200**, nunca 404: la ausencia de facturas o controles es una respuesta legítima sobre un paciente que existe, no un recurso inexistente.
 
-**Pertenencia (S4, plan P7).** Con rol `paciente`, los dos `GET` solo responden si el claim `paciente_id` del token (lo emite el Gateway) es el `pacienteId` de la ruta; con otro paciente, sin claim o con un claim ilegible responden **403 `ACCESO_DENEGADO`**, antes de leer la base. `admin` lee cualquier paciente. La comprobación vive en `Contratos.WebApi/Seguridad/Pertenencia` (es autorización, no dominio). Lo prueba el flujo F8-Pertenencia.
+**Pertenencia (S4).** Con rol `paciente`, los dos `GET` solo responden si el claim `paciente_id` del token (lo emite el Gateway) es el `pacienteId` de la ruta; con otro paciente, sin claim o con un claim ilegible responden **403 `ACCESO_DENEGADO`**, antes de leer la base. `admin` lee cualquier paciente. La comprobación vive en `Contratos.WebApi/Seguridad/Pertenencia` (es autorización, no dominio). Lo prueba el flujo F8-Pertenencia.
 
 `POST /api/controles/{id}/pago` **no lleva cuerpo**: el importe ya está calculado en la factura del control (§10.1).
 
@@ -1156,7 +1169,7 @@ Los tres flujos que se demuestran en la defensa. El segundo es el que sostiene R
 ```mermaid
 sequenceDiagram
     autonumber
-    actor PAC as Paciente
+    actor PAC as Administrador
     participant API as ContratosController
     participant H as ContratarServicioCommandHandler
     participant RM as PacienteConocido<br/>read model
@@ -1169,7 +1182,7 @@ sequenceDiagram
     PAC->>API: POST /api/contratos<br/>pacienteId + tipoServicio CATERING
     API->>H: ContratarServicioCommand
 
-    H->>RM: ObtenerAsync pacienteId
+    H->>RM: GetByIdAsync pacienteId
     RM-->>H: PacienteConocido con PlanActivo
     Note over H: C1 satisfecha
 
@@ -1285,7 +1298,7 @@ sequenceDiagram
 
     COM->>API: POST /api/contratos tipoServicio CATERING
     API->>H: ContratarServicioCommand
-    H->>H: C1 ok, C9 ok, C2 ok, C4 ok
+    H->>H: C1 ok, C9 ok, C2 ok, C12 cierra vencidos
     H->>CON: ExisteCateringActivoParaPacienteAsync<br/>pacienteId, fechaInicio del plan
     CON-->>H: verdadero, ya hay uno vigente
     H-->>MID: DomainException C3_CATERING_YA_ACTIVO<br/>ErrorType Conflict
@@ -1327,7 +1340,6 @@ Nomenclatura `<INVARIANTE>_<SLUG_EN_MAYUSCULAS>`: **un código, un caso**. Todos
 | `C1_PACIENTE_DESCONOCIDO` | «El paciente no está registrado en este microservicio: el evento PacienteRegistrado de Pacientes todavía no llegó.» | `Validation` | 400 | `ContratarServicioCommandHandler` — Application | C1 |
 | `C2_SIN_PLAN_ACTIVO` | «El paciente no tiene un plan alimenticio activo: primero debe contratarse el asesoramiento y activarse el plan.» | `Validation` | 400 | `ContratarServicioCommandHandler` — Application | C2 |
 | `C3_CATERING_YA_ACTIVO` | «El paciente ya tiene un contrato de catering activo y vigente.» | `Conflict` | 409 | `ContratarServicioCommandHandler` — Application | C3 |
-| ~~`C3_CONTRATO_YA_ACTIVO`~~ | **Retirado.** C3 aplica solo a `CATERING`, así que `C3_CATERING_YA_ACTIVO` cubre el único caso. El código **no se reutiliza**. | — | — | — | C3 |
 | `C4_DURACION_INVALIDA` | «La duración del plan alimenticio debe ser de 15 o 30 días.» | `Validation` | 400 | `Contrato.ContratarCatering` — **Domain** (S16) | C4 |
 | `C6_ESTADO_FACTURA_INVALIDO` | «La factura debe estar en estado EMITIDA para realizar esta operación.» | `Conflict` | 409 | `Factura.MarcarPagada`, `Factura.Anular` — **Domain** | C6 |
 | `C9_SERVICIO_INACTIVO` | «No se puede contratar un servicio inactivo en el catálogo.» | `Validation` | 400 | `ContratarServicioCommandHandler` — Application | C9 |
@@ -1510,7 +1522,7 @@ erDiagram
 
 | Columna | Tipo SQL | Nulable | Comentario |
 |---|---|---|---|
-| `id` | `uuid` | No (PK) | `ValueGeneratedNever()`. `ServicioCatalogoId` se deriva del `Id` de la raíz, no se persiste aparte |
+| `id` | `uuid` | No (PK) | `ValueGeneratedNever()`. La clave es `ServicioId` (`ServicioCatalogoId` con `ValueConverter`); el `Id` heredado de `Entity` se ignora (`builder.Ignore(s => s.Id)`), igual que en los demás agregados y en `LineaFactura` |
 | `tipo` | `character varying(20)` | No | `TipoServicio` con `HasConversion<string>()` |
 | `nombre` | `text` | No | |
 | `precio_monto` | `numeric(18,2)` | No | `OwnsOne(PrecioVigente)` → `Money.Monto` |
@@ -1588,7 +1600,7 @@ La tasa de impuesto aplicada **no se persiste como columna**: es un dato de conf
 | `paciente_id` | `uuid` | No (PK) | `ValueConverter` de `PacienteId`, `ValueGeneratedNever()`. La PK es lo que hace idempotente el upsert |
 | `nombre` | `text` | No | Cadena vacía si `plan_nutricional.creado` llegó primero (§9.3) |
 | `nro_identificacion` | `text` | No | idem |
-| `plan_id` | `uuid` | **Sí** | Nulo hasta el primer `PlanAlimenticioAsignado` |
+| `plan_id` | `uuid` | **Sí** | Nulo hasta el primer `plan_nutricional.creado` |
 | `tiene_plan_activo` | `boolean` | No | `false` por defecto |
 | `plan_fecha_inicio` | `date` | **Sí** | Nulo hasta el primer plan. **Insumo de RN-01b** |
 | `plan_duracion_dias` | `integer` | **Sí** | idem |
@@ -1633,26 +1645,26 @@ No es un agregado: no tiene `IRepository<T>`, no emite eventos y se persiste con
 | Convención | Cómo se aplica aquí | Línea concreta del mapeo |
 |---|---|---|
 | **Colecciones dentro de un agregado** | `Factura.Lineas` es la **única colección** del microservicio. Campo privado `_lineas`, propiedad pública `IReadOnlyCollection<LineaFactura>`, navegación por string e `Ignore` de la propiedad pública | `builder.HasMany(typeof(LineaFactura), "_lineas").WithOne().HasForeignKey("factura_id").OnDelete(DeleteBehavior.Cascade);` seguido de `builder.Ignore(f => f.Lineas);` en `FacturaConfig` |
-| **VO de un solo valor** | Los siete IDs tipados y los tres enums propios | `builder.Property(c => c.PacienteId).HasConversion(id => id.Value, value => PacienteId.From(value));` y `builder.Property(c => c.Estado).HasConversion<string>().HasMaxLength(30);` |
+| **VO de un solo valor** | Los siete IDs tipados y los cuatro enums persistidos (`TipoServicio`, `EstadoContrato`, `EstadoFactura`, `OrigenFactura`) | `builder.Property(c => c.PacienteId).HasConversion(id => id.Value, value => PacienteId.From(value));` y `builder.Property(c => c.Estado).HasConversion<string>().HasMaxLength(30);` |
 | **VO de varios campos con `OwnsOne`** | `Money` (ocho instancias), `Servicio`, `Vigencia`, `Pago`. **`Money` siempre dos columnas, jamás una** | `builder.OwnsOne(f => f.Total, m => { m.Property(x => x.Monto).HasColumnName("total_monto").HasPrecision(18, 2); m.Property(x => x.Moneda).HasColumnName("total_moneda").HasMaxLength(3); });` |
 | **VO opcionales** | `Contrato.Pago` es 0..1: sin configuración especial. Las cuatro columnas en `null` significan «sin instancia» | `builder.OwnsOne(c => c.Pago, pago => { … });` sin `IsRequired` |
-| **Regla crítica de owned types y `Clonar()`** | El precio recorre tres dueños distintos (`ServicioCatalogo` → `Servicio` → `LineaFactura`) y **se clona en cada salto** | `ObtenerServicioParaContrato() => new(Tipo, Nombre, PrecioVigente.Clonar());` y `new LineaFactura(servicio.Nombre, 1, servicio.Precio.Clonar())` en el handler |
+| **Regla crítica de owned types y `Clonar()`** | El precio recorre tres dueños distintos (`ServicioCatalogo` → `Servicio` → `LineaFactura`) y **se clona en cada salto** | `ObtenerServicioParaContrato() => Servicio.Crear(Tipo, Nombre, PrecioVigente.Clonar());`, `servicio.Clonar()` en `Contrato.Contratar`/`ContratarCatering` y `detalle.PrecioUnitario.Clonar()` dentro de `Factura.Emitir` |
 | **Estructuras profundamente anidadas** | **No aplica.** El anidamiento máximo es de dos niveles (`Servicio → Money`, `Pago → Money`) y no hay colecciones de VO dentro de entidades hijas. **Ninguna columna `jsonb` en este microservicio** | — |
-| **`ValueGeneratedNever()` en toda PK `Guid`** | Las cinco tablas con PK `uuid`, **incluida `factura_lineas`** | `builder.Property(f => f.Id).HasColumnName("id").ValueGeneratedNever();` y `linea.Property(l => l.Id).ValueGeneratedNever();` |
+| **`ValueGeneratedNever()` en toda PK `Guid`** | Toda PK `uuid`: las cinco tablas de agregados y entidad hija (**incluida `factura_lineas`**), `pacientes_conocidos` y `outbox_messages` | `builder.Ignore(f => f.Id); builder.Property(f => f.FacturaId).HasColumnName("id").HasConversion(id => id.Value, value => FacturaId.From(value)).ValueGeneratedNever();` y lo mismo con `LineaId` en `LineaFacturaConfig` |
 | **Índice único filtrado para «máximo un X activo por paciente»** | `ux_contratos_catering_activo_por_paciente` respalda C3 / RN-19 | `builder.HasIndex(c => c.PacienteId, "ux_contratos_catering_activo_por_paciente").IsUnique().HasFilter("servicio_tipo = 'CATERING' AND estado IN ('ACTIVO', 'PENDIENTE_CONFIRMACION')");` |
 | **IDs tipados en LINQ: comparar el tipo completo** | Todo handler y todo query handler convierte el `Guid` a su tipo **antes** de la expresión LINQ | `var pacienteId = PacienteId.From(request.PacienteId);` y después `.Where(f => f.PacienteId == pacienteId)`. **Nunca** `f.PacienteId.Value == request.PacienteId` |
 | **Unidad de trabajo y eventos** | `UnitOfWork.CommitAsync` recorre el `ChangeTracker`, recoge los `DomainEvents`, los limpia, los publica por MediatR y **después** llama a `SaveChangesAsync` | `ContratosDbContext` ignora además el tipo `DomainEvent` para que no intente persistirlo |
 | **Repositorios** | `IRepository<T>` solo aporta `GetByIdAsync` y `AddAsync`; todo lo que cruza agregados exige un método explícito (§14.5) | — |
-| **Migraciones automáticas** | `app.ApplyMigrations()` dentro del bloque `IsDevelopment()`, resolviendo el `DbContext` desde un scope | `using var scope = app.ApplicationServices.CreateScope(); dbContext.Database.Migrate();` |
+| **Migraciones automáticas** | Bloque en `Program.cs` que se ejecuta en `Development` o con `Database:MigrarAlArrancar=true`, resolviendo el `DbContext` desde un scope antes del pipeline HTTP | `using var scope = app.Services.CreateScope(); scope.ServiceProvider.GetRequiredService<ContratosDbContext>().Database.Migrate();` |
 
 ### 14.5 Repositorios
 
-`IRepository<T>` del núcleo solo define `GetByIdAsync` y `AddAsync`. Toda invariante que cruce agregados exige un método declarado explícitamente en la interfaz específica del microservicio. **Estas cuatro interfaces se declaran en `Contratos.Application`**, no en `Contratos.Domain`: son el puerto que necesitan las invariantes de orquestación de §6.1, y es Application quien las consume desde los handlers; Infrastructure las implementa sin invertir la flecha de dependencias. Es la resolución de CON-INC-1 (opción B, `../../../INCOHERENCIAS.md`):
+`IRepository<T>` del núcleo solo define `GetByIdAsync` y `AddAsync`. Toda invariante que cruce agregados exige un método declarado explícitamente en la interfaz específica del microservicio. **Estas cuatro interfaces se declaran en `Contratos.Application`**, no en `Contratos.Domain`: son el puerto que necesitan las invariantes de orquestación de §6.1, y es Application quien las consume desde los handlers; Infrastructure las implementa sin invertir la flecha de dependencias:
 
 | Método | Interfaz | Para qué |
 |---|---|---|
 | `GetByTipoAsync(tipo)` | `IServicioCatalogoRepository` | Resolver el servicio al contratar y al tasar un control (§5.7) |
-| `ExisteContratoActivoParaPacienteYTipoAsync(pacienteId, tipo)` | `IContratoRepository` | C3 para servicios que no son catering |
+| `ExisteContratoActivoParaPacienteYTipoAsync(pacienteId, tipo)` | `IContratoRepository` | **Sin uso**: C3 solo aplica a catering y lo resuelve el método siguiente. Está declarado e implementado, pero ningún handler lo llama (§19, DV-4) |
 | `ExisteCateringActivoParaPacienteAsync(pacienteId, fecha)` | `IContratoRepository` | C3 con solape de vigencia |
 | `TieneCateringVigenteEnAsync(pacienteId, fecha)` | `IContratoRepository` | C7 — RN-06 |
 | `GetActivosVencidosDePacienteYTipoAsync(pacienteId, tipo, hoy)` | `IContratoRepository` | C12 — red de seguridad al recontratar |
@@ -1660,7 +1672,7 @@ No es un agregado: no tiene `IRepository<T>`, no emite eventos y se persiste con
 | `GetPendientesCreadosAntesDeAsync(limite)` | `IContratoRepository` | S22 — TIMEOUT de la saga (usa `fecha_creacion`) |
 | `ExistePorEvaluacionAsync(evaluacionId)` | `IControlAdicionalRepository` | C10 |
 
-`ExisteCateringActivoParaPacienteAsync` y `TieneCateringVigenteEnAsync` responden preguntas distintas aunque hoy compartan implementación: la primera es «¿hay solape con la vigencia que voy a crear?» y la segunda «¿estaba cubierto ese día concreto?». Se declaran por separado porque no se duplican firmas con la misma semántica, pero sí hay dos firmas con semánticas distintas que hoy coinciden; si mañana C3 pasara a comparar rangos completos, solo cambiaría una de las dos.
+`ExisteCateringActivoParaPacienteAsync` y `TieneCateringVigenteEnAsync` responden preguntas distintas y su consulta difiere: la primera es «¿hay un catering `ACTIVO` **o `PENDIENTE_CONFIRMACION`** cuya vigencia cubra la fecha de inicio del nuevo?» (C3, S22) y la segunda «¿había un catering `ACTIVO` que cubriera ese día concreto?» (C7). Un catering pendiente ocupa el lugar de C3 pero no exime de cobrar un control, porque todavía no está contratado.
 
 `FacturaRepository.GetByIdAsync` hace `Include(f => f.Lineas)`: una factura sin sus líneas no es una factura, y C11 no se puede verificar sobre ella.
 
@@ -1777,23 +1789,23 @@ Un test liviano de serialización por evento publicado o consumido (K4): instanc
 |---|---|---|---|
 | `paciente.registrado` | Consumido | `PacienteRegistradoJsonTests.Deserializa_el_contacto_anidado` | Los cuatro campos, con `contacto` como objeto anidado y no aplanado |
 | `evaluacion.registrada` | Consumido | `EvaluacionRegistradaJsonTests.Deserializa_los_cuatro_campos_con_tipo_como_string` | `tipo` llega como string en mayúsculas, nunca como ordinal |
-| `plan_nutricional.creado` / contrato histórico del plan | Consumido | `PlanAlimenticioAsignadoJsonTests.Deserializa_el_detalle_completo_de_tres_niveles` | `planId`, `pacienteId`, `fechaInicio`, `duracionDias` y los tres niveles `DiaDetalle → TiempoDetalle → RecetaDetalle` (el record histórico, DV-1) |
-| `servicio.contratado` | Publicado | `ServicioContratadoJsonTests.Serializa_los_siete_campos_con_duracionDias_nulo_fuera_de_catering` | `duracionDias` nulo salvo `CATERING`; `fechaInicio` **nunca** nulo |
+| Contrato histórico del plan (`PlanAlimenticioAsignadoIntegrationEvent`) | Ya no se consume (DV-1) | `PlanAlimenticioAsignadoJsonTests.Deserializa_el_detalle_completo_de_tres_niveles` | `planId`, `pacienteId`, `fechaInicio`, `duracionDias` y los tres niveles `DiaDetalle → TiempoDetalle → RecetaDetalle` del record histórico. **No** cubre `plan_nutricional.creado` (DV-5) |
+| `servicio.contratado` | Publicado | `ServicioContratadoJsonTests.Serializa_los_siete_campos_con_duracionDias_nulo_fuera_de_catering` · `Serializa_duracionDias_solo_con_catering` | `duracionDias` nulo salvo `CATERING`; `fechaInicio` **nunca** nulo |
 | `factura.emitida` | Publicado | `FacturaEmitidaJsonTests.Serializa_monto_y_moneda_por_separado_desde_el_Total` | Siete campos planos; `monto` es el **Total** |
-| `calendario.creado`, `calendario.rechazado` | Consumidos | `ManejadoresCalendarioTests` | `contrato_id` presente → comando; nulo → sin efecto (INC-4); vacío → incumple el contrato; rechazo → anulación con el motivo recibido |
+| `calendario.creado`, `calendario.rechazado` | Consumidos | `ManejadoresCalendarioTests` | `contrato_id` presente → comando; nulo o ausente → sin efecto; vacío → incumple el contrato; rechazo → anulación con el motivo recibido |
 | `contrato.confirmado`, `contrato.anulado` | Publicados | `PublicarEventosDeSagaTests` | Los cinco y seis campos del catálogo |
 
-Es la defensa automática contra que un contrato se rompa de un lado sin que el otro se entere. No requiere PostgreSQL ni bus real.
+Es la defensa automática contra que un contrato se rompa de un lado sin que el otro se entere. No requiere PostgreSQL ni bus real. **`plan_nutricional.creado`, `contrato.cancelado` y `contrato.completado` no tienen test de contrato propio** (DV-5): el primero solo pasa por su manejador en los flujos de integración (`Escenario`) y `contrato.completado` se comprueba con el publicador de captura en F5, sin contrastar sus campos con el catálogo.
 
 ### 15.4 Cobertura, ejecución y lo que no se prueba
 
-| Capa | Proyecto | Pruebas (medidas el 2026-11-15) | Cómo se ejecuta |
+| Capa | Proyecto | Qué contiene | Cómo se ejecuta |
 |---|---|---|---|
-| Domain | `Contratos.Domain.Tests` | 81, todas verdes | `dotnet test tests/Contratos.Domain.Tests` |
-| Application | `Contratos.Application.Tests` | 80, todas verdes | `dotnet test tests/Contratos.Application.Tests` |
-| Integración | `Contratos.IntegrationTests` | 55 casos (F4 a F10, §21.6), todos verdes el 2026-11-15: 48 con `Capa=Integracion` y 7 de `MiddlewareDeErroresTests` con `Capa=Unit` | `dotnet test --filter Capa=Integracion` (requiere Docker) |
+| Domain | `Contratos.Domain.Tests` | §15.1 | `dotnet test tests/Contratos.Domain.Tests` |
+| Application | `Contratos.Application.Tests` | §15.2 y §15.3 | `dotnet test tests/Contratos.Application.Tests` |
+| Integración | `Contratos.IntegrationTests` | Flujos F4 a F10 (§21.6); `MiddlewareDeErroresTests` lleva `Capa=Unit` porque no usa la base | `dotnet test --filter Capa=Integracion` (requiere Docker) |
 
-`dotnet test --filter Capa=Unit` ejecuta Domain y Application. Regla de cobertura (K4): un test por invariante, un test de contrato por evento y el Outbox y el Inbox con al menos un test de integración (F4 el Inbox; F10 el Outbox, que lee la tabla `OutboxMessages` con el publicador real).
+El rasgo `Capa=Unit` solo lo llevan algunas clases (`ContratoSagaTests`, las de `Saga/` y `Tareas/` de Application, `ZonaNegocioTests` y `MiddlewareDeErroresTests`): `dotnet test --filter Capa=Unit` **no** ejecuta todo Domain y Application, que se corren por proyecto como indica la tabla. Regla de cobertura (K4): un test por invariante, un test de contrato por evento (con la excepción de DV-5) y el Outbox y el Inbox con al menos un test de integración (F4 el Inbox; F10 el Outbox, que lee la tabla `outbox_messages` con el publicador real).
 
 | Qué no se prueba | Riesgo aceptado |
 |---|---|
@@ -1905,7 +1917,7 @@ Solo decisiones reales, cada una con la alternativa que se descartó y su coste.
 | **`RegistrarPagoControlCommand` no lleva monto** | Simetría con el pago del contrato | El importe del control ya está calculado en su factura y nadie lo teclea; pedirlo solo abre la puerta a un descuadre. |
 | **C8 no revierte un pago** | Anular siempre la factura al cancelar el contrato | Anular una factura cobrada exige una nota de crédito y un flujo de devolución, fuera de alcance. Coste: un cobro registrado que desaparece del sistema sin contrapartida. |
 | **`COMPLETADO` se deriva para leer y lo materializa un proceso diario** (S16) | (a) Derivarlo siempre, sin materializar nunca · (b) Solo el cierre perezoso al recontratar | (a) impide el índice único filtrado que respalda C3 / RN-19 (§14.3). (b) dejaría `contrato.completado` sin emitirse a tiempo, y ese evento tiene consumidor (BC4 cierra el calendario): con (b) el evento solo salía si el paciente recontrataba, es decir, casi nunca. El job `TareasProgramadas` corre una vez por día de La Paz; el cierre al recontratar queda como red de seguridad para el índice. |
-| **Saga orquestada por BC3 para contratar catering** (S22) | (a) Contrato `ACTIVO` y factura al contratar, sin esperar a BC4 · (b) Coreografía sin dueño | (a) dejaba contratos y facturas de catering que BC4 no podía cumplir (duración inválida, calendario solapado) sin compensación. (b) no tiene quien decida el TIMEOUT. BC3 orquesta porque es dueño del contrato y de la factura: espera `calendario.creado` o `calendario.rechazado` y anula por TIMEOUT (10 min, `Saga:TimeoutMinutos`). La factura se emite al confirmar para no tener que compensarla (L14). |
+| **Saga orquestada por BC3 para contratar catering** (S22) | (a) Contrato `ACTIVO` y factura al contratar, sin esperar a BC4 · (b) Coreografía sin dueño | (a) dejaba contratos y facturas de catering que BC4 no podía cumplir (duración inválida, calendario solapado) sin compensación. (b) no tiene quien decida el TIMEOUT. BC3 orquesta porque es dueño del contrato y de la factura: espera `calendario.creado` o `calendario.rechazado` y anula por TIMEOUT (10 min, `Saga:TimeoutMinutos`). La factura se emite al confirmar para no tener que compensarla. |
 | **`CANCELADO` se almacena** | Derivarlo también | Cancelar es una decisión, no el paso del tiempo: no hay nada que calcular. |
 | **C3 se respalda con índice único filtrado, y los vencidos se cierran antes de recontratar** | Índice **no** único, con C3 garantizada solo en el handler | El respaldo físico de RN-19 es el índice único filtrado de §14.3. El argumento contra el índice único —un contrato vencido conservaría `ACTIVO` para siempre y bloquearía la recontratación— es correcto en el diagnóstico, pero la solución no es renunciar al índice: es **eliminar la causa** con C12. Coste de la alternativa: la carrera entre dos contrataciones concurrentes queda sin cubrir. |
 | **Índice único filtrado `UNIQUE (tipo) WHERE activo = true` en el catálogo** | Ninguna restricción; el handler resuelve por tipo y toma el primero | `GetByTipoAsync` debe ser determinista. Coste de la alternativa: con dos servicios activos del mismo tipo, el precio contratado depende del orden de inserción. |
@@ -1935,14 +1947,15 @@ Solo decisiones reales, cada una con la alternativa que se descartó y su coste.
 
 ## 19. Desviaciones conocidas
 
-Solo las que existen hoy entre este documento, las reglas comunes y el código. Las desviaciones del Módulo 4 (dos linajes de código, `Money` sin lista de monedas, pago sin contrastar con el total, índice de catering no único, `LineaFactura` con clave sombra, entre otras) se corrigieron y ya no aplican. `../../../INCOHERENCIAS.md` no tiene ninguna entrada abierta que afecte a BC3 (las de BC3, INC-1 e INC-4, están resueltas).
+Las que existen entre este documento, las reglas comunes y el código. `../../../INCOHERENCIAS.md` no tiene ninguna entrada abierta que afecte a BC3.
 
 | # | Qué dice la regla o el documento | Qué hace el código | Acción |
 |---|---|---|---|
-| **DV-1** | K3: ninguna dependencia muerta sin documentar | `PlanAlimenticioAsignadoIntegrationEvent` (y su `JsonTests`) ya no se consume: el bus entrega `plan_nutricional.creado`, que envía el mismo `ProcesarPlanAsignadoCommand`. El record se conserva como contrato tipado histórico del plan | Documentada aquí (§21.2). Retirarlo exige decidirlo en el catálogo de la raíz |
+| **DV-1** | K3: ninguna dependencia muerta sin documentar | `PlanAlimenticioAsignadoIntegrationEvent` (y su `JsonTests`) no lo consume ningún manejador: el plan llega por `plan_nutricional.creado`, que envía `ProcesarPlanAsignadoCommand` | Documentada aquí (§21.2). Retirarlo exige decidirlo en el catálogo de la raíz |
 | **DV-2** | `Moneda` figura como enumeración cerrada `{ BOB, USD }` (§5.5) | `moneda` de `FacturaEmitida` viaja como `string`: se sigue el contrato publicado, no el enum | Decisión registrada (§9.1). No cambia sin que el catálogo lo pida |
 | **DV-3** | Una prueba de contrato por evento publicado o consumido (K4) | No se usa Pact: los contratos se verifican con pruebas de serialización (`tests/Contratos.Application.Tests/EventosJson`) y con las pruebas de los manejadores y de la saga (§15.3) | Aceptada: BC3 solo habla por el bus y no expone HTTP a otros servicios |
-| **DV-4** | La guía del servicio (`CLAUDE.md`) y `.claude/rules/dominio.md` decían que todo evento de integración fija `DateTime.UtcNow` | Ningún evento de integración usa `DomainEvent.OccuredOn`: las fechas de negocio salen del `TimeProvider` en UTC-4 (S21) y solo las marcas técnicas del outbox usan `DateTime.UtcNow` (§9.3) | Documentos corregidos para seguir al código (G3) |
+| **DV-4** | K3: ninguna dependencia muerta sin documentar | `IContratoRepository.ExisteContratoActivoParaPacienteYTipoAsync` está declarado, implementado y doblado en `FakeContratoRepository`, pero ningún handler lo usa: C3 solo aplica a catering (§14.5) | Documentada aquí. Retirarlo es un cambio de código pendiente de decisión |
+| **DV-5** | K4: un test de contrato por evento publicado o consumido | `plan_nutricional.creado` (consumido), `contrato.cancelado` y `contrato.completado` (publicados) no tienen test de serialización contra el catálogo (§15.3) | Documentada aquí. Cerrarla exige añadir los tres tests |
 
 ---
 
@@ -1994,7 +2007,7 @@ Los contratos campo a campo están en `../../../ESTADO-IMPLEMENTACION.md` §5 y 
 | `paciente.registrado` | Entra | `PacienteRegistradoIntegrationEvent` | Upsert de la réplica `PacienteConocido` (§9.2) |
 | `plan_nutricional.creado` | Entra | `PlanNutricionalCreadoIntegrationEvent` (snake_case) | Envía `ProcesarPlanAsignadoCommand`, que escribe el plan en la réplica (§9.2) |
 | `evaluacion.registrada` | Entra | `EvaluacionRegistradaIntegrationEvent` | `ProcesarEvaluacionRegistradaCommand`: control adicional cobrable (C7, C10) |
-| `calendario.creado` | Entra (saga, S22) | `CalendarioCreadoIntegrationEvent` (snake_case) | Solo lee `contrato_id`: si viene, `ConfirmarContratoCateringCommand`; si es null (calendario creado por un admin, fuera de la saga) se confirma sin efecto y queda en el inbox (INC-4, opción A); un `contrato_id` vacío incumple el contrato y va a la DLQ |
+| `calendario.creado` | Entra (saga, S22) | `CalendarioCreadoIntegrationEvent` (snake_case) | Solo lee `contrato_id`: si viene, `ConfirmarContratoCateringCommand`; si es null (calendario creado por un admin, fuera de la saga) se confirma sin efecto y queda en el inbox; un `contrato_id` vacío incumple el contrato y va a la DLQ |
 | `calendario.rechazado` | Entra (saga, S22) | `CalendarioRechazadoIntegrationEvent` (snake_case) | `AnularContratoCateringCommand` con `CALENDARIO_RECHAZADO` |
 | `servicio.contratado` | Sale | `ServicioContratadoIntegrationEvent` | Compuesto por `PublicarServicioContratadoHandler` (§8.2) |
 | `factura.emitida` | Sale (informativo, M8) | `FacturaEmitidaIntegrationEvent` | `PublicarFacturaEmitidaHandler` |
@@ -2003,7 +2016,7 @@ Los contratos campo a campo están en `../../../ESTADO-IMPLEMENTACION.md` §5 y 
 | `contrato.confirmado` | Sale (informativo, M8) | `ContratoConfirmadoIntegrationEvent` | `PublicarContratoConfirmadoHandler` (S22). La factura viaja aparte en `factura.emitida` |
 | `contrato.anulado` | Sale | `ContratoAnuladoIntegrationEvent` | `PublicarContratoAnuladoHandler` (S22) |
 
-`PlanAlimenticioAsignadoIntegrationEvent` se conserva como record tipado del contrato histórico del plan (con sus tests de serialización); ya no se consume por el bus (§19). Las fechas `fechaCancelacion`, `fechaConfirmacion` y `fechaAnulacion` son instantes en UTC-4 (`-04:00`, S21/S23) tomados del `TimeProvider`.
+`PlanAlimenticioAsignadoIntegrationEvent` se conserva como record tipado del plan (con sus tests de serialización), pero no se consume por el bus (§19, DV-1). Las fechas `fechaCancelacion`, `fechaConfirmacion` y `fechaAnulacion` son instantes en UTC-4 (`-04:00`, S21/S23) tomados del `TimeProvider`.
 
 ### 21.3 Mensajes que no cumplen el contrato y reintentos
 
@@ -2037,7 +2050,7 @@ PostgreSQL real con Testcontainers y `WebApplicationFactory`, sin broker ni Cons
 | Flujo | Qué prueba |
 |---|---|
 | F4-InboxAtomico | Un manejador que escribe y falla no deja ni efecto ni marca; el duplicado se ignora; un payload roto va a la DLQ |
-| F5-SagaCatering | Pendiente sin factura; `calendario.creado` ⇒ `ACTIVO` + factura + `contrato.confirmado`; repetido no factura dos veces; sin `contrato_id` ⇒ confirmado sin efecto (INC-4); `calendario.rechazado` ⇒ `ANULADO`; TIMEOUT y calendario tardío; cierre diario ⇒ `contrato.completado` |
+| F5-SagaCatering | Pendiente sin factura; `calendario.creado` ⇒ `ACTIVO` + factura + `contrato.confirmado`; repetido no factura dos veces; sin `contrato_id` ⇒ confirmado sin efecto; `calendario.rechazado` ⇒ `ANULADO`; TIMEOUT y calendario tardío; cierre diario ⇒ `contrato.completado` |
 | F6-Errores | Catálogo genérico (S27): 400 `SOLICITUD_INVALIDA` (JSON, enum con su campo), 400 `ID_INVALIDO` (ruta y `Guid.Empty`), 400 `*_NO_ENCONTRADO` con id bien formado, 404 solo para un path, 405, 415, 401, 403, 409 al pagar un pendiente y 409 C3 con un pendiente; `MiddlewareDeErroresTests`: 413, concurrencia, `VALOR_INVALIDO`, 400 de rango, 503 y 500 con sus mensajes |
 | F7-Auditoria | Fechas de creación y modificación en `-04:00`, también cuando solo cambia un objeto de valor owned (precio, pago) |
 | F8-Pertenencia | Facturas y controles con rol `paciente`: propio 200, ajeno, sin `paciente_id` u otro rol 403 `ACCESO_DENEGADO`, `admin` 200 |
