@@ -46,6 +46,34 @@ public sealed class ErroresTests(ContratosWebApplicationFactory factory) : IClas
         Assert.Equal("El campo 'tipoServicio' no tiene un valor válido.", mensaje);
     }
 
+    // INC-33: desde y hasta son obligatorios; sin ellos no se lista con DateOnly.MinValue.
+    [Fact]
+    public async Task ListarContratosSinDesde_Devuelve400SolicitudInvalidaConElCampo()
+    {
+        var respuesta = await _client.GetAsync("/api/contratos?hasta=2026-03-31");
+
+        var mensaje = await AfirmarErrorAsync(respuesta, HttpStatusCode.BadRequest, "SOLICITUD_INVALIDA");
+        Assert.Equal("El campo 'desde' no tiene un valor válido.", mensaje);
+    }
+
+    [Fact]
+    public async Task ListarContratosSinHasta_Devuelve400SolicitudInvalidaConElCampo()
+    {
+        var respuesta = await _client.GetAsync("/api/contratos?desde=2026-03-01");
+
+        var mensaje = await AfirmarErrorAsync(respuesta, HttpStatusCode.BadRequest, "SOLICITUD_INVALIDA");
+        Assert.Equal("El campo 'hasta' no tiene un valor válido.", mensaje);
+    }
+
+    [Fact]
+    public async Task ListarContratosConFechaMalFormada_Devuelve400SolicitudInvalidaConElCampo()
+    {
+        var respuesta = await _client.GetAsync("/api/contratos?desde=no-es-fecha&hasta=2026-03-31");
+
+        var mensaje = await AfirmarErrorAsync(respuesta, HttpStatusCode.BadRequest, "SOLICITUD_INVALIDA");
+        Assert.Equal("El campo 'desde' no tiene un valor válido.", mensaje);
+    }
+
     [Fact]
     public async Task IdDeRutaQueNoEsGuid_Devuelve400IdInvalido()
     {

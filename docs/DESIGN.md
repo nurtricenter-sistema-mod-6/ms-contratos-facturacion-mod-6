@@ -1133,10 +1133,12 @@ Lo produce `ExceptionHandlingMiddleware`, que **captura `DomainException` y, com
 | `POST` | `/api/contratos` | `{ "pacienteId": "…", "tipoServicio": "CATERING", "fechaInicio": null }` | `ContratoDetalleDto` | **200** · 400 `C1_PACIENTE_DESCONOCIDO`, `C2_SIN_PLAN_ACTIVO`, `C4_DURACION_INVALIDA`, `C9_SERVICIO_INACTIVO`, `CATALOGO_MAL_CONFIGURADO` · 409 `C3_CATERING_YA_ACTIVO`, `C12_CONTRATO_NO_COMPLETABLE` |
 | `POST` | `/api/contratos/{id}/pago` | `{ "monto": 5085.00, "moneda": "BOB", "referencia": "REC-0001" }` | `ContratoDetalleDto` | **200** · 400 `C13_PAGO_NO_COINCIDE_CON_TOTAL`, `C20_PAGO_MONTO_INVALIDO`, `FACTURA_NO_ENCONTRADA`, `CONTRATO_NO_ENCONTRADO` · 409 `C6_ESTADO_FACTURA_INVALIDO`, `C13_PAGO_YA_REGISTRADO`, `C14_CONTRATO_ESTADO_INVALIDO` |
 | `POST` | `/api/contratos/{id}/cancelar` | — | `ContratoDetalleDto` | **200** · 400 `FACTURA_NO_ENCONTRADA`, `CONTRATO_NO_ENCONTRADO` · 409 `C14_CONTRATO_NO_CANCELABLE` |
-| `GET` | `/api/contratos?desde=2026-09-01&hasta=2026-09-30&estado=ACTIVO` | — | `ContratoResumenDto[]` | **200** |
+| `GET` | `/api/contratos?desde=2026-09-01&hasta=2026-09-30&estado=ACTIVO` | — | `ContratoResumenDto[]` | **200** · 400 `SOLICITUD_INVALIDA` (falta `desde` o `hasta`, o no es una fecha) |
 | `GET` | `/api/contratos/{id}` | — | `ContratoDetalleDto` | **200** · 400 `FACTURA_NO_ENCONTRADA`, `CONTRATO_NO_ENCONTRADO` |
 
 `fechaInicio` es opcional y **se ignora para `CATERING`** (C4). Para `EVALUACION` y `ASESORAMIENTO`, ausente significa hoy.
+
+`desde` y `hasta` son **obligatorios** (`[BindRequired]`, INC-33): si falta uno, o no es una fecha `aaaa-mm-dd`, la respuesta es 400 `SOLICITUD_INVALIDA` con el campo en el mensaje («El campo 'desde' no tiene un valor válido.»). Sin esa marca, el parámetro ausente se enlazaba como `DateOnly.MinValue` y la lista respondía 200 `[]`. `estado` es opcional.
 
 El `estado` del query string se contrasta contra el **estado derivado**, no contra la columna: `estado=ACTIVO` devuelve solo los contratos realmente vigentes hoy, y un contrato cuya vigencia pasó aparece como `COMPLETADO` aunque en base figure `ACTIVO`.
 
@@ -1337,7 +1339,7 @@ Nomenclatura `<INVARIANTE>_<SLUG_EN_MAYUSCULAS>`: **un código, un caso**. Todos
 
 | Código | Mensaje | `ErrorType` | HTTP | Dónde se lanza | Invariante |
 |---|---|---|---|---|---|
-| `C1_PACIENTE_DESCONOCIDO` | «El paciente no está registrado en este microservicio: el evento PacienteRegistrado de Pacientes todavía no llegó.» | `Validation` | 400 | `ContratarServicioCommandHandler` — Application | C1 |
+| `C1_PACIENTE_DESCONOCIDO` | «El paciente no está registrado en este microservicio: el evento PacienteRegistrado de Pacientes todavía no llegó.» | `Validation` | 400 | `ContratarServicioCommandHandler` — Application | C1. El paciente del cuerpo es una réplica de BC1 que puede no haber llegado todavía: D2 de la raíz admite en ese caso un código de invariante en lugar de `PACIENTE_NO_ENCONTRADO` (INC-37) |
 | `C2_SIN_PLAN_ACTIVO` | «El paciente no tiene un plan alimenticio activo: primero debe contratarse el asesoramiento y activarse el plan.» | `Validation` | 400 | `ContratarServicioCommandHandler` — Application | C2 |
 | `C3_CATERING_YA_ACTIVO` | «El paciente ya tiene un contrato de catering activo y vigente.» | `Conflict` | 409 | `ContratarServicioCommandHandler` — Application | C3 |
 | `C4_DURACION_INVALIDA` | «La duración del plan alimenticio debe ser de 15 o 30 días.» | `Validation` | 400 | `Contrato.ContratarCatering` — **Domain** (S16) | C4 |
@@ -1422,6 +1424,8 @@ Todo error responde el mismo cuerpo `{ "codigo": "...", "mensaje": "..." }` (REG
 **Excepciones nativas de .NET.** Ninguna llega al cliente ni sale de `Domain`. La única que el middleware traduce es `ArgumentException` → 400 `VALOR_INVALIDO`, y existe por una razón concreta: `Entity(Guid id)` del núcleo lanza `ArgumentException` con `Guid.Empty` y el paquete no se puede modificar. Para que esa rama no tenga que actuar sobre código propio, **ningún `Guid` externo llega al constructor de un agregado**: los ids de las raíces se generan con `Guid.NewGuid()` dentro de los factories y los ids tipados validan en `From(Guid)` (C22, `ID_INVALIDO`). Cualquier otra excepción es un bug y sale como 500 `ERROR_INTERNO` con mensaje fijo, nunca con el texto de la excepción.
 
 **Nunca `Parse`, siempre `TryParse`.** Ninguna conversión de texto a enum, número, `Guid` o fecha —binding de un DTO, mapeo de un evento entrante, lectura de configuración— puede lanzar una excepción nativa: `Enum.Parse<T>(...)` sin guarda devolvería 500 donde debía devolver 400. Los enums del cuerpo los resuelve `JsonStringEnumConverter` (un valor desconocido sale como 400 `SOLICITUD_INVALIDA`); la conversión fallida dentro del código lanza `DomainException` con código de catálogo. Por el bus, un payload ilegible no es un error de catálogo: va a la DLQ (§21.3).
+
+**La configuración de arranque puede fallar rápido (INC-38).** La regla de `TryParse` rige para la entrada de una petición y de un evento, donde un valor inválido debe responder 400 o ir a la DLQ. La configuración que se lee al arrancar —`ServiceDiscovery:Port` con `GetValue<int?>` en `ServiceRegistration.cs` y `Database:MigrarAlArrancar` en `Program.cs`— puede lanzar una excepción y detener el arranque si su valor no se puede convertir, igual que la ausencia de `Jwt:Secret` (§17.2): un servicio mal configurado no debe quedar en marcha.
 
 ---
 
@@ -1956,6 +1960,7 @@ Las que existen entre este documento, las reglas comunes y el código. `../../..
 | **DV-1** | K3: ninguna dependencia muerta sin documentar | `PlanAlimenticioAsignadoIntegrationEvent` (y su `JsonTests`) no lo consume ningún manejador: el plan llega por `plan_nutricional.creado`, que envía `ProcesarPlanAsignadoCommand` | Documentada aquí (§21.2). Retirarlo exige decidirlo en el catálogo de la raíz |
 | **DV-2** | `Moneda` figura como enumeración cerrada `{ BOB, USD }` (§5.5) | `moneda` de `FacturaEmitida` viaja como `string`: se sigue el contrato publicado, no el enum | Decisión registrada (§9.1). No cambia sin que el catálogo lo pida |
 | **DV-3** | Una prueba de contrato por evento publicado o consumido (K4) | No se usa Pact: los contratos se verifican con pruebas de serialización (`tests/Contratos.Application.Tests/EventosJson`) y con las pruebas de los manejadores y de la saga (§15.3) | Aceptada: BC3 solo habla por el bus y no expone HTTP a otros servicios |
+| **DV-4** | D2: un recurso inexistente con id bien formado en el cuerpo responde 400 `<ENTIDAD>_NO_ENCONTRADO` | `POST /api/contratos` con un `pacienteId` sin réplica responde 400 `C1_PACIENTE_DESCONOCIDO`, no `PACIENTE_NO_ENCONTRADO` | Aceptada (INC-37): el paciente es una réplica de BC1 que puede no haber llegado todavía, y D2 de la raíz admite en ese caso un código de invariante (§13.1) |
 
 ---
 
@@ -2051,7 +2056,7 @@ PostgreSQL real con Testcontainers y `WebApplicationFactory`, sin broker ni Cons
 |---|---|
 | F4-InboxAtomico | Un manejador que escribe y falla no deja ni efecto ni marca; el duplicado se ignora; un payload roto va a la DLQ |
 | F5-SagaCatering | Pendiente sin factura; `calendario.creado` ⇒ `ACTIVO` + factura + `contrato.confirmado`; repetido no factura dos veces; sin `contrato_id` ⇒ confirmado sin efecto; `calendario.rechazado` ⇒ `ANULADO`; TIMEOUT y calendario tardío; cierre diario ⇒ `contrato.completado` |
-| F6-Errores | Catálogo genérico (S27): 400 `SOLICITUD_INVALIDA` (JSON, enum con su campo), 400 `ID_INVALIDO` (ruta y `Guid.Empty`), 400 `*_NO_ENCONTRADO` con id bien formado, 404 solo para un path, 405, 415, 401, 403, 409 al pagar un pendiente y 409 C3 con un pendiente; `MiddlewareDeErroresTests`: 413, concurrencia, `VALOR_INVALIDO`, 400 de rango, 503 y 500 con sus mensajes |
+| F6-Errores | Catálogo genérico (S27): 400 `SOLICITUD_INVALIDA` (JSON, enum con su campo, `desde`/`hasta` ausentes o mal formados en `GET /api/contratos`, INC-33), 400 `ID_INVALIDO` (ruta y `Guid.Empty`), 400 `*_NO_ENCONTRADO` con id bien formado, 404 solo para un path, 405, 415, 401, 403, 409 al pagar un pendiente y 409 C3 con un pendiente; `MiddlewareDeErroresTests`: 413, concurrencia, `VALOR_INVALIDO`, 400 de rango, 503 y 500 con sus mensajes |
 | F7-Auditoria | Fechas de creación y modificación en `-04:00`, también cuando solo cambia un objeto de valor owned (precio, pago) |
 | F8-Pertenencia | Facturas y controles con rol `paciente`: propio 200, ajeno, sin `paciente_id` u otro rol 403 `ACCESO_DENEGADO`, `admin` 200 |
 | F9-Respuestas | S27: crear, actualizar, desactivar, contratar, pagar, cancelar y pagar un control responden 200 con el recurso de su GET; `/health` anónimo con la base y el broker, 503 con el broker caído; un token con varios `rol` ⇒ 403; sin token, un path sin atributo ⇒ 401 (`FallbackPolicy`) |
