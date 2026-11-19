@@ -31,10 +31,6 @@ public sealed class FakeContratoRepository : IContratoRepository
         return Task.CompletedTask;
     }
 
-    public Task<bool> ExisteContratoActivoParaPacienteYTipoAsync(PacienteId pacienteId, TipoServicio tipo) =>
-        Task.FromResult(_contratos.Values.Any(c =>
-            c.PacienteId == pacienteId && c.Servicio.Tipo == tipo && c.Estado == EstadoContrato.ACTIVO));
-
     public Task<bool> ExisteCateringActivoParaPacienteAsync(PacienteId pacienteId, DateOnly fecha) =>
         Task.FromResult(_contratos.Values.Any(c =>
             c.PacienteId == pacienteId

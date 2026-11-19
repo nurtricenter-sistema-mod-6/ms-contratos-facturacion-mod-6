@@ -1664,7 +1664,6 @@ No es un agregado: no tiene `IRepository<T>`, no emite eventos y se persiste con
 | Método | Interfaz | Para qué |
 |---|---|---|
 | `GetByTipoAsync(tipo)` | `IServicioCatalogoRepository` | Resolver el servicio al contratar y al tasar un control (§5.7) |
-| `ExisteContratoActivoParaPacienteYTipoAsync(pacienteId, tipo)` | `IContratoRepository` | **Sin uso**: C3 solo aplica a catering y lo resuelve el método siguiente. Está declarado e implementado, pero ningún handler lo llama (§19, DV-4) |
 | `ExisteCateringActivoParaPacienteAsync(pacienteId, fecha)` | `IContratoRepository` | C3 con solape de vigencia |
 | `TieneCateringVigenteEnAsync(pacienteId, fecha)` | `IContratoRepository` | C7 — RN-06 |
 | `GetActivosVencidosDePacienteYTipoAsync(pacienteId, tipo, hoy)` | `IContratoRepository` | C12 — red de seguridad al recontratar |
@@ -1789,13 +1788,16 @@ Un test liviano de serialización por evento publicado o consumido (K4): instanc
 |---|---|---|---|
 | `paciente.registrado` | Consumido | `PacienteRegistradoJsonTests.Deserializa_el_contacto_anidado` | Los cuatro campos, con `contacto` como objeto anidado y no aplanado |
 | `evaluacion.registrada` | Consumido | `EvaluacionRegistradaJsonTests.Deserializa_los_cuatro_campos_con_tipo_como_string` | `tipo` llega como string en mayúsculas, nunca como ordinal |
-| Contrato histórico del plan (`PlanAlimenticioAsignadoIntegrationEvent`) | Ya no se consume (DV-1) | `PlanAlimenticioAsignadoJsonTests.Deserializa_el_detalle_completo_de_tres_niveles` | `planId`, `pacienteId`, `fechaInicio`, `duracionDias` y los tres niveles `DiaDetalle → TiempoDetalle → RecetaDetalle` del record histórico. **No** cubre `plan_nutricional.creado` (DV-5) |
+| Contrato histórico del plan (`PlanAlimenticioAsignadoIntegrationEvent`) | Ya no se consume (DV-1) | `PlanAlimenticioAsignadoJsonTests.Deserializa_el_detalle_completo_de_tres_niveles` | `planId`, `pacienteId`, `fechaInicio`, `duracionDias` y los tres niveles `DiaDetalle → TiempoDetalle → RecetaDetalle` del record histórico |
 | `servicio.contratado` | Publicado | `ServicioContratadoJsonTests.Serializa_los_siete_campos_con_duracionDias_nulo_fuera_de_catering` · `Serializa_duracionDias_solo_con_catering` | `duracionDias` nulo salvo `CATERING`; `fechaInicio` **nunca** nulo |
+| `plan_nutricional.creado` | Consumido | `PlanNutricionalCreadoJsonTests.Deserializa_el_payload_completo_de_plan_nutricional_en_snake_case` | El payload completo en snake_case de ms-plan-nutricional se lee con `SnakeCaseLower`; `plan_id`, `paciente_id`, `fecha_inicio` y `duracion_dias` llegan, y los campos que BC3 no usa se toleran (INC-11) |
 | `factura.emitida` | Publicado | `FacturaEmitidaJsonTests.Serializa_monto_y_moneda_por_separado_desde_el_Total` | Siete campos planos; `monto` es el **Total** |
+| `contrato.cancelado` | Publicado | `ContratoCanceladoJsonTests.Serializa_los_seis_campos_del_catalogo` · `Serializa_motivo_presente_con_valor_null_cuando_no_hay_motivo` | Los seis campos del catálogo; `motivo` presente aunque valga `null` (INC-11) |
+| `contrato.completado` | Publicado | `ContratoCompletadoJsonTests.Serializa_los_cuatro_campos_del_catalogo` | Los cuatro campos del catálogo (INC-11) |
 | `calendario.creado`, `calendario.rechazado` | Consumidos | `ManejadoresCalendarioTests` | `contrato_id` presente → comando; nulo o ausente → sin efecto; vacío → incumple el contrato; rechazo → anulación con el motivo recibido |
 | `contrato.confirmado`, `contrato.anulado` | Publicados | `PublicarEventosDeSagaTests` | Los cinco y seis campos del catálogo |
 
-Es la defensa automática contra que un contrato se rompa de un lado sin que el otro se entere. No requiere PostgreSQL ni bus real. **`plan_nutricional.creado`, `contrato.cancelado` y `contrato.completado` no tienen test de contrato propio** (DV-5): el primero solo pasa por su manejador en los flujos de integración (`Escenario`) y `contrato.completado` se comprueba con el publicador de captura en F5, sin contrastar sus campos con el catálogo.
+Es la defensa automática contra que un contrato se rompa de un lado sin que el otro se entere. No requiere PostgreSQL ni bus real.
 
 ### 15.4 Cobertura, ejecución y lo que no se prueba
 
@@ -1805,7 +1807,7 @@ Es la defensa automática contra que un contrato se rompa de un lado sin que el 
 | Application | `Contratos.Application.Tests` | §15.2 y §15.3 | `dotnet test tests/Contratos.Application.Tests` |
 | Integración | `Contratos.IntegrationTests` | Flujos F4 a F10 (§21.6); `MiddlewareDeErroresTests` lleva `Capa=Unit` porque no usa la base | `dotnet test --filter Capa=Integracion` (requiere Docker) |
 
-El rasgo `Capa=Unit` solo lo llevan algunas clases (`ContratoSagaTests`, las de `Saga/` y `Tareas/` de Application, `ZonaNegocioTests` y `MiddlewareDeErroresTests`): `dotnet test --filter Capa=Unit` **no** ejecuta todo Domain y Application, que se corren por proyecto como indica la tabla. Regla de cobertura (K4): un test por invariante, un test de contrato por evento (con la excepción de DV-5) y el Outbox y el Inbox con al menos un test de integración (F4 el Inbox; F10 el Outbox, que lee la tabla `outbox_messages` con el publicador real).
+El rasgo `Capa=Unit` solo lo llevan algunas clases (`ContratoSagaTests`, las de `Saga/` y `Tareas/` de Application, `ZonaNegocioTests` y `MiddlewareDeErroresTests`): `dotnet test --filter Capa=Unit` **no** ejecuta todo Domain y Application, que se corren por proyecto como indica la tabla. Regla de cobertura (K4): un test por invariante, un test de contrato por evento y el Outbox y el Inbox con al menos un test de integración (F4 el Inbox; F10 el Outbox, que lee la tabla `outbox_messages` con el publicador real).
 
 | Qué no se prueba | Riesgo aceptado |
 |---|---|
@@ -1954,8 +1956,6 @@ Las que existen entre este documento, las reglas comunes y el código. `../../..
 | **DV-1** | K3: ninguna dependencia muerta sin documentar | `PlanAlimenticioAsignadoIntegrationEvent` (y su `JsonTests`) no lo consume ningún manejador: el plan llega por `plan_nutricional.creado`, que envía `ProcesarPlanAsignadoCommand` | Documentada aquí (§21.2). Retirarlo exige decidirlo en el catálogo de la raíz |
 | **DV-2** | `Moneda` figura como enumeración cerrada `{ BOB, USD }` (§5.5) | `moneda` de `FacturaEmitida` viaja como `string`: se sigue el contrato publicado, no el enum | Decisión registrada (§9.1). No cambia sin que el catálogo lo pida |
 | **DV-3** | Una prueba de contrato por evento publicado o consumido (K4) | No se usa Pact: los contratos se verifican con pruebas de serialización (`tests/Contratos.Application.Tests/EventosJson`) y con las pruebas de los manejadores y de la saga (§15.3) | Aceptada: BC3 solo habla por el bus y no expone HTTP a otros servicios |
-| **DV-4** | K3: ninguna dependencia muerta sin documentar | `IContratoRepository.ExisteContratoActivoParaPacienteYTipoAsync` está declarado, implementado y doblado en `FakeContratoRepository`, pero ningún handler lo usa: C3 solo aplica a catering (§14.5) | Documentada aquí. Retirarlo es un cambio de código pendiente de decisión |
-| **DV-5** | K4: un test de contrato por evento publicado o consumido | `plan_nutricional.creado` (consumido), `contrato.cancelado` y `contrato.completado` (publicados) no tienen test de serialización contra el catálogo (§15.3) | Documentada aquí. Cerrarla exige añadir los tres tests |
 
 ---
 

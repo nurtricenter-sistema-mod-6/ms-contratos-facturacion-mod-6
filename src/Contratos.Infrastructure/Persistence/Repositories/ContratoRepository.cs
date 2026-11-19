@@ -20,16 +20,6 @@ public sealed class ContratoRepository(ContratosDbContext dbContext) : IContrato
 
     public async Task AddAsync(Contrato entity) => await dbContext.Contratos.AddAsync(entity);
 
-    // C3 (RN-19): solo aplica a servicios distintos de CATERING.
-    public async Task<bool> ExisteContratoActivoParaPacienteYTipoAsync(PacienteId pacienteId, TipoServicio tipo)
-    {
-        return await dbContext.Contratos
-            .AsNoTracking()
-            .AnyAsync(c => c.PacienteId == pacienteId
-                && c.Servicio.Tipo == tipo
-                && c.Estado == EstadoContrato.ACTIVO);
-    }
-
     // C3 (RN-19): un contrato de catering activo o pendiente de confirmación
     // (S22) cuya vigencia solape con la fecha dada.
     public async Task<bool> ExisteCateringActivoParaPacienteAsync(PacienteId pacienteId, DateOnly fecha)

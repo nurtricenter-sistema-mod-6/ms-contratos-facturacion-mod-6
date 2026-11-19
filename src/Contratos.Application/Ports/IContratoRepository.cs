@@ -6,9 +6,6 @@ namespace Contratos.Application.Ports;
 
 public interface IContratoRepository : IRepository<Contrato>
 {
-    // C3 (RN-19): solo aplica a servicios distintos de CATERING.
-    public Task<bool> ExisteContratoActivoParaPacienteYTipoAsync(PacienteId pacienteId, TipoServicio tipo);
-
     // C3 (RN-19): un contrato de catering activo o pendiente de confirmación
     // (S22) cuya vigencia solape con la fecha dada.
     public Task<bool> ExisteCateringActivoParaPacienteAsync(PacienteId pacienteId, DateOnly fecha);
