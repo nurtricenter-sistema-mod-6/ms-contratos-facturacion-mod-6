@@ -1001,7 +1001,7 @@ Todos los mensajes además pasan por el **inbox** (`eventos_procesados`, `messag
 **Serialización de los eventos (M7).**
 
 - Cada evento conserva el estilo de su productor: BC3 publica en **camelCase** con enums como string en mayúsculas y fechas `date` como `YYYY-MM-DD` (`Infrastructure/Messaging/JsonEventos.cs`: `JsonSerializerDefaults.Web` + `JsonStringEnumConverter`, nunca ordinales). Al consumir, `JsonEntrante` usa camelCase para los servicios .NET y snake_case para los de Python (`plan_nutricional.creado`, `calendario.*`), sin distinguir mayúsculas al leer.
-- **Ningún evento de integración depende de `DomainEvent.OccuredOn`**: `Joseco.DDD.Core` lo fija con `DateTime.Now` (hora local) y el paquete no se puede modificar. Las fechas de negocio de los eventos (`fechaCancelacion`, `fechaConfirmacion`, `fechaAnulacion`) salen del `TimeProvider` inyectado en UTC-4 (S21) y las marcas técnicas del outbox (`ocurrido_en`, `procesado_en`) usan `DateTime.UtcNow`.
+- **Ningún evento de integración depende de `DomainEvent.OccuredOn`**: `Joseco.DDD.Core` lo fija con `DateTime.Now` (hora local) y el paquete no se puede modificar. Las fechas de negocio de los eventos salen del `TimeProvider` inyectado (S21): `fechaCancelacion` es el día de negocio de La Paz (`DateOnly`, `yyyy-MM-dd`, `ZonaNegocio.Hoy`), y `fechaConfirmacion` y `fechaAnulacion` son instantes en UTC-4 (`-04:00`) (INC-12) y las marcas técnicas del outbox (`ocurrido_en`, `procesado_en`) usan `DateTime.UtcNow`.
 - Un payload que viola el contrato (JSON ilegible o identificador obligatorio ausente) va a la DLQ sin reintento (§21.3).
 
 ### 9.4 Read models
@@ -2016,7 +2016,7 @@ Los contratos campo a campo están en `../../../ESTADO-IMPLEMENTACION.md` §5 y 
 | `contrato.confirmado` | Sale (informativo, M8) | `ContratoConfirmadoIntegrationEvent` | `PublicarContratoConfirmadoHandler` (S22). La factura viaja aparte en `factura.emitida` |
 | `contrato.anulado` | Sale | `ContratoAnuladoIntegrationEvent` | `PublicarContratoAnuladoHandler` (S22) |
 
-`PlanAlimenticioAsignadoIntegrationEvent` se conserva como record tipado del plan (con sus tests de serialización), pero no se consume por el bus (§19, DV-1). Las fechas `fechaCancelacion`, `fechaConfirmacion` y `fechaAnulacion` son instantes en UTC-4 (`-04:00`, S21/S23) tomados del `TimeProvider`.
+`PlanAlimenticioAsignadoIntegrationEvent` se conserva como record tipado del plan (con sus tests de serialización), pero no se consume por el bus (§19, DV-1). `fechaConfirmacion` y `fechaAnulacion` son instantes en UTC-4 (`-04:00`, S21) tomados del `TimeProvider`; `fechaCancelacion` es el día de negocio de La Paz (`yyyy-MM-dd`, `ZonaNegocio.Hoy`), como `contrato.completado.fechaFin` y `factura.emitida.fecha` (INC-12).
 
 ### 21.3 Mensajes que no cumplen el contrato y reintentos
 
