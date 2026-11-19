@@ -14,6 +14,8 @@ public sealed class PacienteRegistradoManejador(ISender sender) : IManejadorEven
     public Task ManejarAsync(string payloadJson, CancellationToken ct)
     {
         var evento = JsonEntrante.Leer<PacienteRegistradoIntegrationEvent>(payloadJson, JsonEntrante.CamelCase);
-        return sender.Send(new ProcesarPacienteRegistradoCommand(evento.PacienteId, evento.Nombre, evento.NroIdentificacion ?? string.Empty), ct);
+        // M3 (INC-17): un pacienteId ausente o vacío incumple el contrato y va directo a la DLQ.
+        var pacienteId = JsonEntrante.Requerido(evento.PacienteId, "pacienteId");
+        return sender.Send(new ProcesarPacienteRegistradoCommand(pacienteId, evento.Nombre, evento.NroIdentificacion ?? string.Empty), ct);
     }
 }

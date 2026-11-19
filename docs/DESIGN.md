@@ -907,7 +907,7 @@ Los emiten políticas de `Application/EventHandlers/` que reaccionan a un evento
 
 ### 9.2 Eventos consumidos
 
-Cada routing key tiene un manejador en `Application/Integracion/Manejadores/` (`IManejadorEventoIntegracion`) que deserializa el payload con `JsonEntrante` y envía un command por MediatR. Un payload que no se puede leer o que no trae un identificador obligatorio lanza `JsonException` y va directo a la DLQ (M3, §21.3).
+Cada routing key tiene un manejador en `Application/Integracion/Manejadores/` (`IManejadorEventoIntegracion`) que deserializa el payload con `JsonEntrante` y envía un command por MediatR. Un payload que no se puede leer o que no trae un identificador obligatorio lanza `JsonException` y va directo a la DLQ (M3, §21.3). Todos los manejadores comprueban sus ids con `JsonEntrante.Requerido`: `pacienteId` en `paciente.registrado`, `paciente_id` y `plan_id` en `plan_nutricional.creado`, `pacienteId` y `evaluacionId` en `evaluacion.registrada`, y `contrato_id` en `calendario.*` (INC-17, `ManejadoresIdObligatorioTests`).
 
 #### `paciente.registrado` — BC1 → BC3
 
