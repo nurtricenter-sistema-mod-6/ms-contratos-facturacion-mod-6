@@ -5,7 +5,7 @@ using Contratos.Domain.Shared;
 
 namespace Contratos.Application.Tests.Tareas;
 
-// S16: el proceso diario completa los contratos ACTIVO cuya vigencia ya terminó.
+// El proceso diario completa los contratos ACTIVO cuya vigencia ya terminó.
 [Trait("Capa", "Unit")]
 public class CompletarContratosVencidosCommandHandlerTests
 {

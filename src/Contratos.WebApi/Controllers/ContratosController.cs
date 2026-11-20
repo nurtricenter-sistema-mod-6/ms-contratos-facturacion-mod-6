@@ -13,7 +13,7 @@ namespace Contratos.WebApi.Controllers;
 [ApiController]
 [Authorize(Roles = "admin")]
 [Route("api/contratos")]
-// S27 (REGLAS-MINIMAS A5): toda escritura responde 200 con el contrato tal como
+// A5: toda escritura responde 200 con el contrato tal como
 // lo devuelve GET /api/contratos/{id}.
 public sealed class ContratosController(ISender sender) : ControllerBase
 {
@@ -38,7 +38,7 @@ public sealed class ContratosController(ISender sender) : ControllerBase
         return Ok(await sender.Send(new GetContratoByIdQuery(id), ct));
     }
 
-    // INC-33: desde y hasta son obligatorios. Sin [BindRequired] un parámetro ausente
+    // Desde y hasta son obligatorios. Sin [BindRequired] un parámetro ausente
     // se enlaza como DateOnly.MinValue y la lista responde 200 []; así responde
     // 400 SOLICITUD_INVALIDA con el nombre del campo (DESIGN.md §11.2).
     [HttpGet]

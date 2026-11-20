@@ -19,7 +19,7 @@ public sealed class ContratosWebApplicationFactory : WebApplicationFactory<Progr
 {
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16").Build();
 
-    // S21: reloj fijo y modificable, compartido por la app y los tests.
+    // D7: reloj fijo y modificable, compartido por la app y los tests.
     public RelojFijo Reloj { get; } = new();
 
     public CapturingIntegrationEventPublisher Publisher =>

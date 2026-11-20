@@ -11,8 +11,8 @@ using Microsoft.Extensions.Hosting;
 
 namespace Contratos.IntegrationTests.Flujos;
 
-// S22: saga de contratación de catering orquestada por BC3, contra PostgreSQL real.
-// S16: cierre diario de los contratos vencidos por el proceso programado.
+// Saga de contratación de catering orquestada por BC3, contra PostgreSQL real.
+// Cierre diario de los contratos vencidos por el proceso programado.
 [Trait("Capa", "Integracion")]
 [Trait("Flujo", "F5-SagaCatering")]
 public sealed class SagaCateringTests(ContratosWebApplicationFactory factory) : IClassFixture<ContratosWebApplicationFactory>
@@ -53,7 +53,7 @@ public sealed class SagaCateringTests(ContratosWebApplicationFactory factory) : 
         Assert.Equal(facturaId, confirmado.FacturaId);
     }
 
-    // INC-4 (opción A): un calendario creado por un admin (contrato_id null) no es de la saga.
+    // Un calendario creado por un admin (contrato_id null) no es de la saga.
     // Se confirma con el inbox marcado y sin efecto; no va a la DLQ.
     [Fact]
     public async Task CalendarioCreadoSinContrato_SeConfirmaSinEfectoYQuedaEnElInbox()

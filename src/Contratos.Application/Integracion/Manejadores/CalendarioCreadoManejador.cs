@@ -5,9 +5,9 @@ using MediatR;
 
 namespace Contratos.Application.Integracion.Manejadores;
 
-// calendario.creado (ms-catering): confirma el contrato de catering (S22, paso 2a).
-// INC-4 (opción A): un calendario creado por un admin trae contrato_id null, un caso válido
-// del catálogo (ESTADO §5, L25) que no pertenece a la saga: se confirma sin efecto (el inbox
+// calendario.creado (ms-catering): confirma el contrato de catering (saga, paso 2a).
+// Un calendario creado por un admin trae contrato_id null, un caso válido
+// del catálogo de eventos (§5) que no pertenece a la saga: se confirma sin efecto (el inbox
 // guarda el mensaje) y no va a la DLQ. Un contrato_id presente pero vacío sí incumple el
 // contrato (M3).
 public sealed class CalendarioCreadoManejador(ISender sender) : IManejadorEventoIntegracion

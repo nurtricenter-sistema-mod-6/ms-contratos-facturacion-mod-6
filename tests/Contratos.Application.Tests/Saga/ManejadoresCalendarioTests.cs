@@ -7,7 +7,7 @@ using MediatR;
 
 namespace Contratos.Application.Tests.Saga;
 
-// S22: respuestas de ms-catering (Python, snake_case). Un payload sin contrato_id
+// Respuestas de ms-catering (Python, snake_case). Un payload sin contrato_id
 // incumple el contrato y debe ir a la DLQ (JsonException, M3).
 [Trait("Capa", "Unit")]
 public class ManejadoresCalendarioTests
@@ -54,8 +54,8 @@ public class ManejadoresCalendarioTests
         Assert.Equal(contratoId, comando.ContratoId);
     }
 
-    // INC-4 (opción A): un calendario creado por un admin trae contrato_id null; es un caso
-    // válido del catálogo (§5, L25) y no pertenece a la saga: se ignora, sin DLQ.
+    // Un calendario creado por un admin trae contrato_id null; es un caso
+    // válido del catálogo de eventos (§5) y no pertenece a la saga: se ignora, sin DLQ.
     [Theory]
     [InlineData("""{"calendario_id":"c0000000-0000-0000-0000-000000000001","contrato_id":null,"paciente_id":"a0000000-0000-0000-0000-000000000001"}""")]
     [InlineData("""{"calendario_id":"c0000000-0000-0000-0000-000000000001","paciente_id":"a0000000-0000-0000-0000-000000000001"}""")]

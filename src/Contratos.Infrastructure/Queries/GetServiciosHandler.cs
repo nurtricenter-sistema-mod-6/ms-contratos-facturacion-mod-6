@@ -20,7 +20,7 @@ public sealed class GetServiciosHandler(ContratosDbContext dbContext)
         return await ProyectarAsync(query, cancellationToken);
     }
 
-    // Una sola proyección para la lista y para la lectura por id (S27: la escritura
+    // Una sola proyección para la lista y para la lectura por id (A5: la escritura
     // devuelve el servicio tal como lo devuelve su lectura).
     internal static async Task<List<ServicioDto>> ProyectarAsync(IQueryable<ServicioCatalogo> query, CancellationToken cancellationToken)
     {

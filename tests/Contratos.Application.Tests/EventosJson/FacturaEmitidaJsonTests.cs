@@ -6,7 +6,7 @@ namespace Contratos.Application.Tests.EventosJson;
 
 public class FacturaEmitidaJsonTests
 {
-    // catálogo de eventos (ESTADO-IMPLEMENTACION.md §5): siete campos planos; monto y moneda separados, monto = Total.
+    // catálogo de eventos (§5): siete campos planos; monto y moneda separados, monto = Total.
     [Fact]
     public void Serializa_monto_y_moneda_por_separado_desde_el_Total()
     {

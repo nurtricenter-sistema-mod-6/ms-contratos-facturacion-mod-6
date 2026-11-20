@@ -15,14 +15,14 @@ public sealed class TareasOptions
 
     public bool Habilitado { get; set; } = true;
 
-    // Cada cuánto se revisan los pendientes sin respuesta (S22).
+    // Cada cuánto se revisan los pendientes sin respuesta.
     public int IntervaloSegundos { get; set; } = 60;
 }
 
 // Proceso programado de BC3:
-// - S22, paso 3: en cada ciclo anula con TIMEOUT los contratos de catering que
+// - Saga de catering, paso 3: en cada ciclo anula con TIMEOUT los contratos de catering que
 //   ms-catering no confirmó ni rechazó a tiempo.
-// - S16 (C12): una vez por día de La Paz (al arrancar y cuando cambia la fecha)
+// - C12: una vez por día de La Paz (al arrancar y cuando cambia la fecha)
 //   completa los contratos vencidos y publica contrato.completado.
 // Cada comando corre en su propio scope y commit: si uno falla, el siguiente
 // ciclo lo vuelve a intentar.

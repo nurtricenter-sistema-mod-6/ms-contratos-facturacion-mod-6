@@ -12,7 +12,7 @@ namespace Contratos.WebApi.Controllers;
 public sealed class ControlesController(ISender sender) : ControllerBase
 {
     // Sin cuerpo: el importe ya está calculado en la factura del control (§10.1).
-    // S27: responde 200 con el control pagado.
+    // A5: responde 200 con el control pagado.
     [HttpPost("{id}/pago")]
     public async Task<IActionResult> RegistrarPago(Guid id, CancellationToken ct)
     {

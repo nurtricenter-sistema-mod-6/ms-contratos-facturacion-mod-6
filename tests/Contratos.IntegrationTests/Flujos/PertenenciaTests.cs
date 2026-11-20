@@ -6,7 +6,7 @@ using Contratos.IntegrationTests.Setup;
 
 namespace Contratos.IntegrationTests.Flujos;
 
-// S4 (REGLAS-MINIMAS): con rol paciente, las facturas y los controles solo se leen si el claim
+// S4: con rol paciente, las facturas y los controles solo se leen si el claim
 // paciente_id del token es el paciente de la ruta; sin claim o con otro paciente, 403.
 [Trait("Capa", "Integracion")]
 [Trait("Flujo", "F8-Pertenencia")]

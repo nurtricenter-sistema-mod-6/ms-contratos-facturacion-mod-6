@@ -1,6 +1,6 @@
 namespace Contratos.Application.Tests.Fakes;
 
-// S21: reloj inyectable con un instante fijo y modificable por el test.
+// D7: reloj inyectable con un instante fijo y modificable por el test.
 public sealed class RelojFijo(DateTimeOffset ahora) : TimeProvider
 {
     // 2026-03-10 12:00 en La Paz (UTC-4).

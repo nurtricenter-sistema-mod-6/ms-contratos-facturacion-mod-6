@@ -7,7 +7,7 @@ using Contratos.Domain.Shared;
 
 namespace Contratos.Application.Tests.Saga;
 
-// S22: calendario.creado confirma el contrato y emite la factura en el mismo commit.
+// calendario.creado confirma el contrato y emite la factura en el mismo commit.
 [Trait("Capa", "Unit")]
 public class ConfirmarContratoCateringCommandHandlerTests
 {

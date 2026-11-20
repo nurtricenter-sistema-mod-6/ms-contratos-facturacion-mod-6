@@ -18,7 +18,7 @@ public sealed class GetControlesByPacienteHandler(ContratosDbContext dbContext)
         return await ProyectarAsync(dbContext.ControlesAdicionales.AsNoTracking().Where(c => c.PacienteId == pacienteId), cancellationToken);
     }
 
-    // Una sola proyección para la lista y para la lectura por id (S27).
+    // Una sola proyección para la lista y para la lectura por id (A5).
     internal static async Task<List<ControlDto>> ProyectarAsync(IQueryable<ControlAdicional> query, CancellationToken cancellationToken)
     {
         var proyectados = await query

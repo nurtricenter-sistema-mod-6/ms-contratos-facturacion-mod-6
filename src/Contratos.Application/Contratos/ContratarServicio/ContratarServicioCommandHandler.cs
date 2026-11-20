@@ -12,7 +12,7 @@ namespace Contratos.Application.Contratos.ContratarServicio;
 
 // Orden exacto (§12.1 de DESIGN.md): C1 -> C9 -> C2 -> C12 -> C3 ->
 // ObtenerServicioParaContrato -> crear contrato -> un solo commit.
-// CATERING (S22): nace PENDIENTE_CONFIRMACION y sin factura; C4 lo comprueba
+// CATERING: nace PENDIENTE_CONFIRMACION y sin factura; C4 lo comprueba
 // el agregado. Los demás servicios emiten su factura en el mismo commit (C5).
 public sealed class ContratarServicioCommandHandler(
     IPacienteConocidoStore pacienteConocidoStore,
@@ -26,7 +26,7 @@ public sealed class ContratarServicioCommandHandler(
     public async Task<ContratarServicioResult> Handle(ContratarServicioCommand request, CancellationToken cancellationToken)
     {
         var pacienteId = PacienteId.From(request.PacienteId);
-        var hoy = ZonaNegocio.Hoy(reloj); // S21
+        var hoy = ZonaNegocio.Hoy(reloj);
 
         // C1: solo se contrata para un paciente conocido.
         var replica = await pacienteConocidoStore.GetByIdAsync(pacienteId)
@@ -43,7 +43,7 @@ public sealed class ContratarServicioCommandHandler(
         if (request.TipoServicio == TipoServicio.CATERING)
         {
             // C2: contratar CATERING exige plan alimenticio activo replicado, con
-            // sus fechas (S19: una réplica incompleta es un 400, nunca un 500).
+            // sus fechas (D2: una réplica incompleta es un 400, nunca un 500).
             if (!replica.TienePlanActivo
                 || replica.PlanFechaInicio is not { } planFechaInicio
                 || replica.PlanDuracionDias is not { } duracionDias)
@@ -51,7 +51,7 @@ public sealed class ContratarServicioCommandHandler(
 
             // RN-01b: la vigencia se copia de la réplica del plan, nunca del
             // command; la FechaInicio que traiga el cliente se ignora en silencio.
-            // C4 (15 o 30 días) lo comprueba Contrato.ContratarCatering (S16).
+            // C4 (15 o 30 días) lo comprueba Contrato.ContratarCatering.
             vigencia = Vigencia.Desde(planFechaInicio, duracionDias);
         }
         else
@@ -68,7 +68,7 @@ public sealed class ContratarServicioCommandHandler(
             vencido.Completar(hoy);
 
         // C3 (RN-19): la unicidad de "activo" solo aplica a CATERING,
-        // comprobando además que la vigencia solape. Un pendiente también cuenta (S22).
+        // comprobando además que la vigencia solape. Un pendiente también cuenta.
         if (request.TipoServicio == TipoServicio.CATERING
             && await contratoRepository.ExisteCateringActivoParaPacienteAsync(pacienteId, vigencia.FechaInicio))
         {
@@ -82,7 +82,7 @@ public sealed class ContratarServicioCommandHandler(
 
         if (request.TipoServicio == TipoServicio.CATERING)
         {
-            // S22, paso 1: publica ServicioContratado; la factura se emite cuando
+            // Saga de catering, paso 1: publica ServicioContratado; la factura se emite cuando
             // ms-catering confirme el calendario (ConfirmarContratoCateringCommandHandler).
             var pendiente = Contrato.ContratarCatering(contratoId, pacienteId, servicio, vigencia, hoy);
             await contratoRepository.AddAsync(pendiente);

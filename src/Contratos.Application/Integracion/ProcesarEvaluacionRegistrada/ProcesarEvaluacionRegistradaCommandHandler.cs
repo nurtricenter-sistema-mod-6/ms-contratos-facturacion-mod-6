@@ -55,7 +55,7 @@ public sealed class ProcesarEvaluacionRegistradaCommandHandler(
             controlId.Value,
             [detalle],
             facturacionOptions.PorcentajeImpuesto,
-            ZonaNegocio.Hoy(reloj)); // S21
+            ZonaNegocio.Hoy(reloj));
 
         var control = ControlAdicional.Generar(controlId, pacienteId, evaluacionId, request.Fecha, cobro, factura.FacturaId);
 

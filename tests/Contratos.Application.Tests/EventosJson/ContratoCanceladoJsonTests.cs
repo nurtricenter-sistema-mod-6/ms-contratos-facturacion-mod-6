@@ -6,7 +6,7 @@ namespace Contratos.Application.Tests.EventosJson;
 
 public class ContratoCanceladoJsonTests
 {
-    // Event catalog (ESTADO-IMPLEMENTACION.md §5), contrato.cancelado, published (K4, INC-11):
+    // Event catalog (§5), contrato.cancelado, published (K4):
     // contratoId, pacienteId, tipoServicio, facturaId, fechaCancelacion, motivo? in camelCase.
     [Fact]
     public void Serializa_los_seis_campos_del_catalogo()

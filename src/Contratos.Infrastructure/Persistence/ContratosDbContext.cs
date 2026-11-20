@@ -13,7 +13,7 @@ namespace Contratos.Infrastructure.Persistence;
 public sealed class ContratosDbContext(DbContextOptions<ContratosDbContext> options, TimeProvider? reloj = null)
     : DbContext(options)
 {
-    // S21/S23: el reloj inyectado; el diseño de migraciones no lo trae y usa el del sistema.
+    // D7 y D8: el reloj inyectado; el diseño de migraciones no lo trae y usa el del sistema.
     private readonly TimeProvider _reloj = reloj ?? TimeProvider.System;
 
     public DbSet<ServicioCatalogo> ServiciosCatalogo => Set<ServicioCatalogo>();

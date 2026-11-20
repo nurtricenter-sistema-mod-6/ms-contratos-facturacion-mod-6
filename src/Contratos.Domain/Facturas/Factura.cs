@@ -19,7 +19,7 @@ public sealed class Factura : AggregateRoot
     public Money Total { get; private set; }
     public EstadoFactura Estado { get; private set; }
 
-    // S23: las fija la capa de persistencia, nunca un handler.
+    // D8: las fija la capa de persistencia, nunca un handler.
     public DateTimeOffset FechaCreacion { get; private set; }
     public DateTimeOffset FechaModificacion { get; private set; }
 

@@ -6,7 +6,7 @@ using MediatR;
 
 namespace Contratos.Application.Integracion.Manejadores;
 
-// calendario.rechazado (ms-catering): compensa la saga anulando el contrato (S22, paso 2b).
+// calendario.rechazado (ms-catering): compensa la saga anulando el contrato (saga, paso 2b).
 public sealed class CalendarioRechazadoManejador(ISender sender) : IManejadorEventoIntegracion
 {
     public string RoutingKey => "calendario.rechazado";

@@ -8,8 +8,8 @@ using Contratos.Domain.Shared;
 
 namespace Contratos.Application.Tests.Saga;
 
-// S22: contrato.confirmado y contrato.anulado con los campos del catálogo
-// (ESTADO-IMPLEMENTACION.md §5.1), en camelCase y con las fechas en UTC-4.
+// contrato.confirmado y contrato.anulado con los campos del catálogo de eventos
+// (§5.1), en camelCase y con las fechas en UTC-4.
 [Trait("Capa", "Unit")]
 public class PublicarEventosDeSagaTests
 {

@@ -4,7 +4,7 @@ using Joseco.DDD.Core.Results;
 
 namespace Contratos.Domain.Tests.Contratos;
 
-// S22 (saga de contratación de catering) y S16 (C4 vive en el agregado).
+// Saga de contratación de catering y C4 (vive en el agregado).
 [Trait("Capa", "Unit")]
 public class ContratoSagaTests
 {

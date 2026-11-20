@@ -6,7 +6,7 @@ using MediatR;
 
 namespace Contratos.Application.EventHandlers;
 
-// Política de §8.2: traductora pura. La fecha se toma del reloj inyectado, en UTC-4 (S21).
+// Política de §8.2: traductora pura. La fecha se toma del reloj inyectado, en UTC-4 (D7).
 public sealed class PublicarContratoConfirmadoHandler(
     IIntegrationEventPublisher integrationEventPublisher,
     TimeProvider reloj) : INotificationHandler<ContratoConfirmado>

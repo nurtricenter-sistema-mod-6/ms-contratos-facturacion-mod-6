@@ -1,14 +1,15 @@
 # ms-contratos-facturacion
 
-Microservicio **BC3 — Contratos y Facturación** del sistema **NUR-TRICENTER**.
-Entrega de la Actividad 4 (arquitectura completa: dominio, aplicación,
-infraestructura y WebApi, con sus eventos de integración y demo end-to-end).
+Microservicio **BC3 — Contratos y Facturación** del sistema **NUR-TRICENTER**: .NET 10,
+PostgreSQL, RabbitMQ (Outbox e Inbox), registrado en Consul como `ms-contratos` y
+publicado por el API Gateway.
 
 ## 1. Qué es
 
 `ms-contratos-facturacion` gestiona el catálogo de servicios, contrata en
-nombre del paciente y **factura cada contratación en el mismo acto**: no
-existe un contrato sin factura ni por un instante.
+nombre del paciente y **factura cada contratación**: `EVALUACION` y `ASESORAMIENTO`
+en el mismo commit que el contrato; `CATERING` cuando ms-catering confirma el
+calendario (saga de contratación, `docs/DESIGN.md` §21.4).
 
 Es un **subdominio genérico** — contratar, facturar y cobrar es un problema
 que el mercado ya resolvió, no aporta ventaja competitiva propia — pero es
@@ -251,7 +252,7 @@ esta es solo la capa `Contratos.Domain`.
 
 ## 5. Invariantes (C1–C23)
 
-Doce se hacen cumplir dentro de `Contratos.Domain`. Las once restantes son de
+Las de la primera tabla se hacen cumplir dentro de `Contratos.Domain`. Las de la segunda son de
 **orquestación** (§6.1 de `docs/DESIGN.md`): cruzan agregados, el repositorio
 o la réplica `PacienteConocido`, y ningún agregado puede garantizarlas por sí
 solo — viven en `Contratos.Application`.
@@ -262,7 +263,8 @@ solo — viven en `Contratos.Application`.
 |---|---|---|---|
 | **C6** | RN-18 | `Factura` pasa a `PAGADA` o `ANULADA` solo desde `EMITIDA`; ambos son terminales. | Agregado `Factura` |
 | **C11** | RN-25 | Subtotal, impuesto y total **se calculan siempre**; ningún importe se recibe desde fuera. | Agregado `Factura` |
-| **C12** | RN-20 | Un contrato se completa solo si estaba `ACTIVO` y su vigencia ya terminó (cierre perezoso). | Agregado `Contrato` |
+| **C4** | RN-01b, RN-01 | El contrato de catering dura 15 o 30 días; su vigencia se deriva del plan activo replicado. | Agregado `Contrato` (`ContratarCatering`) |
+| **C12** | RN-20 | Un contrato se completa solo si estaba `ACTIVO` y su vigencia ya terminó. Lo materializa el proceso diario; al recontratar queda como red de seguridad. | Agregado `Contrato` |
 | **C13** (unicidad) | RN-18 | Un contrato registra a lo sumo un `Pago`. | Agregado `Contrato` |
 | **C14** | RN-20 | `CANCELADO` es terminal: no admite pago ni una segunda cancelación. | Agregado `Contrato` |
 | **C15** | RN-26 | El contrato copia el precio vigente del catálogo; el catálogo exige nombre y solo cambia precio si está activo. | Agregado `ServicioCatalogo` |
@@ -272,7 +274,7 @@ solo — viven en `Contratos.Application`.
 | **C20** | RN-18 | `Pago` exige `Monto > 0`; una referencia nula se normaliza a cadena vacía. | VO `Pago` |
 | **C21** | RN-06, RN-18 | `ControlAdicional` nace con `Cobro > 0` y sin pagar; se paga una sola vez. | Agregado `ControlAdicional` |
 | **C22** | — | Ningún identificador tipado admite `Guid.Empty`. | VOs de ID |
-| **C23** | RN-05, RN-19 | Saga de catering (S22): el catering nace `PENDIENTE_CONFIRMACION` y se confirma (`ACTIVO`) o se anula (`ANULADO`) una sola vez. | Agregado `Contrato` |
+| **C23** | RN-05, RN-19 | Saga de catering: el catering nace `PENDIENTE_CONFIRMACION` y se confirma (`ACTIVO`) o se anula (`ANULADO`) una sola vez. | Agregado `Contrato` |
 
 ### Invariantes de orquestación (Application)
 
@@ -280,9 +282,8 @@ solo — viven en `Contratos.Application`.
 |---|---|---|---|
 | **C1** | RN-05 | Solo se contrata para un paciente conocido (réplica `PacienteConocido`). | `ContratarServicioCommandHandler` |
 | **C2** | RN-03, RN-01b | Contratar `CATERING` exige plan alimenticio activo replicado. | `ContratarServicioCommandHandler` |
-| **C3** | RN-19 | Máximo un contrato `CATERING` `ACTIVO` por paciente, con solape de vigencia; no aplica a `EVALUACION` ni `ASESORAMIENTO`. | `ContratarServicioCommandHandler` + índice único en base de datos |
-| **C4** | RN-01b, RN-01 | La vigencia del catering se deriva del plan activo; `DuracionDias ∈ {15, 30}`. | `ContratarServicioCommandHandler` |
-| **C5** | RN-05 | Toda contratación emite su factura en el mismo commit; no existe contrato sin factura ni por un instante. | `ContratarServicioCommandHandler` + `UnitOfWork` |
+| **C3** | RN-19 | Máximo un contrato `CATERING` `ACTIVO` o `PENDIENTE_CONFIRMACION` por paciente, con solape de vigencia; no aplica a `EVALUACION` ni `ASESORAMIENTO`. | `ContratarServicioCommandHandler` + índice único en base de datos |
+| **C5** | RN-05 | Toda contratación emite su factura en un solo commit: `EVALUACION` y `ASESORAMIENTO` al contratar, `CATERING` al confirmarse. | `ContratarServicioCommandHandler`, `ConfirmarContratoCateringCommandHandler` + `UnitOfWork` |
 | **C7** | RN-06 | Se genera `ControlAdicional` cobrable solo si la evaluación es `CONTROL` y el paciente no tiene catering vigente ese día. | `ProcesarEvaluacionRegistradaCommandHandler` |
 | **C8** | RN-18 | Cancelar un contrato anula su factura solo si sigue `EMITIDA`. | `CancelarContratoCommandHandler` |
 | **C9** | RN-01 | No se contrata un servicio inactivo en el catálogo. | `ContratarServicioCommandHandler` |
@@ -293,7 +294,7 @@ solo — viven en `Contratos.Application`.
 ## 6. Endpoints de la API
 
 Controllers finos que arman el command o la query y lo envían por MediatR.
-Convención de toda la API (S27, `../../REGLAS-MINIMAS.md` A5 y D2.1):
+Convención de toda la API (A5 y D2.1):
 
 - **Todo happy path responde `200 OK` con cuerpo JSON** (sin `201` ni `204`). Una creación o un comando devuelven
   el recurso tal como lo devuelve su lectura: `ServicioDto`, `ContratoDetalleDto` o `ControlDto`.
@@ -309,10 +310,10 @@ Los errores comparten un único formato:
 { "codigo": "C3_CATERING_YA_ACTIVO", "mensaje": "El paciente ya tiene un contrato de catering activo y vigente." }
 ```
 
-### Roles por endpoint (REGLAS-MINIMAS S3, S20)
+### Roles por endpoint (S3)
 
 El rol viaja en el claim `rol` del JWT que emite el API Gateway, y el servicio vuelve a validar el token.
-El gateway aplica la misma matriz (`ms-api-gateway/MsApiGateway/matriz-roles.json`) antes de reenviar.
+El gateway aplica la misma matriz de roles antes de reenviar.
 
 | Método y ruta | Roles |
 |---|---|
@@ -359,7 +360,7 @@ Todas las respuestas GET incluyen `fechaCreacion` y `fechaModificacion` en UTC-4
 
 ### Integración entrante
 
-El servicio no expone endpoints HTTP de integración (REGLAS-MINIMAS A4): los hechos de otros
+El servicio no expone endpoints HTTP de integración (A4): los hechos de otros
 contextos llegan por RabbitMQ a la cola `ms-contratos.eventos` (ver §7), con inbox atómico e
 idempotencia por `message_id`.
 
@@ -371,7 +372,7 @@ idempotencia por `message_id`.
 |---|---|---|
 | `servicio.contratado` | BC3 → BC4, BC2, BC5 | En el mismo commit que crea el contrato, una sola vez por contrato |
 | `factura.emitida` | BC3 → consumidor externo (informativo) | En el mismo commit que emite la factura: contratación, confirmación de un catering y control adicional |
-| `contrato.cancelado`, `contrato.completado`, `contrato.confirmado`, `contrato.anulado` | BC3 → BC4 y otros | Al cancelar, al cierre diario por vencimiento y en la saga de catering (S22) |
+| `contrato.cancelado`, `contrato.completado`, `contrato.confirmado`, `contrato.anulado` | BC3 → BC4 y otros | Al cancelar, al cierre diario por vencimiento y en la saga de catering |
 
 Todos se escriben en `outbox_messages` en la misma transacción que el agregado y un relay los publica en RabbitMQ (exchange `nurtricenter.events`).
 
@@ -382,9 +383,9 @@ Todos se escriben en `outbox_messages` en la misma transacción que el agregado 
 | `paciente.registrado` | BC1 → BC3 | Crea o actualiza la réplica `PacienteConocido` con nombre y número de identificación |
 | `plan_nutricional.creado` | BC2 → BC3 | Guarda `fechaInicio` y `duracionDias` en la réplica; es lo que después deriva la vigencia del catering (RN-01b) |
 | `evaluacion.registrada` | BC1 → BC3 | Si es tipo `CONTROL` y el paciente no tiene catering vigente ese día, genera un `ControlAdicional` cobrable con su factura (HU-24) |
-| `calendario.creado`, `calendario.rechazado` | BC4 → BC3 | Confirman (factura y `ACTIVO`) o anulan el catering pendiente (saga S22) |
+| `calendario.creado`, `calendario.rechazado` | BC4 → BC3 | Confirman (factura y `ACTIVO`) o anulan el catering pendiente (saga de contratación) |
 
-Los contratos campo a campo están en el catálogo `../../ESTADO-IMPLEMENTACION.md` §5 y el diseño en `docs/DESIGN.md` §9 y §21.
+Los contratos campo a campo son los del catálogo de eventos del sistema (§5); su implementación está en `docs/DESIGN.md` §9 y §21.
 
 ## 8. Puesta en marcha
 
@@ -405,8 +406,7 @@ y auditoría; requiere Docker, `dotnet test --filter Capa=Integracion`). Las mig
 
 ### Demo
 
-La demo de la defensa vive en la raíz del repositorio, no en este servicio: la colección Postman
-`ms-api-gateway/pruebas/postman/NUR-TRICENTER-Defensa.postman_collection.json` y el script
-`ms-api-gateway/pruebas/flujo-e2e.ps1` recorren el camino feliz completo (catálogo, contratación de
+La demo de extremo a extremo vive en el repositorio del API Gateway, no en este servicio: la colección
+Postman `NUR-TRICENTER-Defensa` y el script `flujo-e2e.ps1` recorren el camino feliz completo (catálogo, contratación de
 `CATERING` con vigencia derivada del plan, pago, cancelación y el cobro automático de un control
 adicional, HU-24) y los casos negativos, todos a través del API Gateway.

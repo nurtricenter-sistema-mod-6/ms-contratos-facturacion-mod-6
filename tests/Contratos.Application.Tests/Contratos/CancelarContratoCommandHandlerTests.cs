@@ -80,7 +80,7 @@ public class CancelarContratoCommandHandlerTests
         Assert.Equal(ErrorType.NotFound, ex.Error.Type);
     }
 
-    // S22 + S19: un contrato pendiente no tiene factura; cancelarlo es 409, nunca un 500.
+    // Un contrato pendiente no tiene factura; cancelarlo es 409, nunca un 500.
     [Fact]
     public async Task Handle_ContratoPendienteDeConfirmacion_FallaConNoCancelable()
     {

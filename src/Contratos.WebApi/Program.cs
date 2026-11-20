@@ -35,7 +35,7 @@ builder.Services.AddControllers()
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
-// S21: el reloj del negocio es inyectable; los tests lo reemplazan por uno fijo.
+// D7: el reloj del negocio es inyectable; los tests lo reemplazan por uno fijo.
 builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddDbContext<ContratosDbContext>(options =>
@@ -48,7 +48,7 @@ builder.Services.AddScoped<IServicioCatalogoRepository, ServicioCatalogoReposito
 builder.Services.AddScoped<IPacienteConocidoStore, PacienteConocidoStore>();
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 
-// DESIGN.md §21 (Módulo 5): RabbitMQ con Transactional Outbox para publicar
+// DESIGN.md §21: RabbitMQ con Transactional Outbox para publicar
 // y un consumidor con inbox idempotente: los eventos entrantes llegan por el bus.
 builder.Services.AddMensajeria(builder.Configuration);
 
@@ -58,13 +58,13 @@ builder.Services.Configure<FacturacionOptions>(
     builder.Configuration.GetSection(FacturacionOptions.SeccionConfiguracion));
 builder.Services.AddSingleton(sp => sp.GetRequiredService<IOptions<FacturacionOptions>>().Value);
 
-// S22: plazo de la saga de catering; S16/S22: proceso programado (timeout y cierre diario).
+// Plazo de la saga de catering y proceso programado (timeout y cierre diario).
 builder.Services.Configure<SagaOptions>(builder.Configuration.GetSection(SagaOptions.SeccionConfiguracion));
 builder.Services.AddSingleton(sp => sp.GetRequiredService<IOptions<SagaOptions>>().Value);
 builder.Services.Configure<TareasOptions>(builder.Configuration.GetSection(TareasOptions.SeccionConfiguracion));
 builder.Services.AddHostedService<TareasProgramadasBackgroundService>();
 
-// Doble escaneo (§17 fase 5 del DESIGN): los command handlers viven en
+// Doble escaneo: los command handlers viven en
 // Contratos.Application, los cinco query handlers en Contratos.Infrastructure
 // (DESIGN.md §10). Sin el segundo assembly, toda consulta responde
 // "No handler registered".
@@ -72,7 +72,7 @@ builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblies(
     typeof(ContratarServicioCommand).Assembly,
     typeof(ContratosDbContext).Assembly));
 
-// Seguridad (Módulo 5): el token lo emite el API Gateway (POST /auth/login) y
+// Seguridad: el token lo emite el API Gateway (POST /auth/login) y
 // aquí se vuelve a validar con el mismo secreto, issuer y audience, para que
 // nadie se salte el Gateway llamando directo a este puerto. El rol viaja en el
 // claim "rol".
@@ -97,11 +97,11 @@ builder.Services
             NameClaimType = "name",
             ClockSkew = TimeSpan.FromSeconds(30),
         };
-        // DESIGN.md §13.4 (S19, S27): 401 y 403 también responden {codigo, mensaje}
+        // DESIGN.md §13.4 (D2, D2.1): 401 y 403 también responden {codigo, mensaje}
         // con el catálogo común.
         options.Events = new JwtBearerEvents
         {
-            // S8 (REGLAS-MINIMAS, L50 #17): un token con más de un rol no tiene ninguno,
+            // S8: un token con más de un rol no tiene ninguno,
             // así todo endpoint con roles responde 403, igual que el gateway.
             OnTokenValidated = context =>
             {
@@ -122,7 +122,7 @@ builder.Services
         };
     });
 
-// DESIGN.md §13.4 (S19, S27): un cuerpo, query o valor de ruta que no se puede
+// DESIGN.md §13.4 (D2, D2.1): un cuerpo, query o valor de ruta que no se puede
 // leer responde 400 {codigo, mensaje}, no un ProblemDetails. Un id de ruta o de
 // query mal formado es ID_INVALIDO; un campo del cuerpo, SOLICITUD_INVALIDA.
 // SuppressMapClientErrors: los 4xx sin cuerpo del framework (415) los escribe
@@ -147,13 +147,13 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(options 
     };
 });
 
-// S8 (REGLAS-MINIMAS): todo endpoint exige autenticación salvo que se declare
+// S8: todo endpoint exige autenticación salvo que se declare
 // anónimo (solo /health).
 builder.Services.AddAuthorization(options =>
     options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
 
 // Service Discovery: se registra en Consul con health check a GET /health.
-// H2 (REGLAS-MINIMAS): la base y el broker, con el JSON común de RespuestaSalud.
+// H2: la base y el broker, con el JSON común de RespuestaSalud.
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ContratosDbContext>(RespuestaSalud.BaseDeDatos)
     .AddCheck<RabbitMqHealthCheck>(RespuestaSalud.Broker, timeout: TimeSpan.FromSeconds(3));
@@ -177,10 +177,10 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Database:Migr
 }
 
 // Primero del pipeline: traduce cualquier fallo de abajo a {codigo, mensaje}
-// una sola vez (DESIGN.md §13, S19).
+// una sola vez (DESIGN.md §13, D2).
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
-// S19, S27: los errores del framework sin cuerpo (path inexistente, método no
+// D2.1: los errores del framework sin cuerpo (path inexistente, método no
 // permitido, tipo de contenido) también responden {codigo, mensaje} del catálogo.
 app.UseStatusCodePages(context =>
 {

@@ -23,7 +23,7 @@ public sealed class GetContratoByIdHandler(ContratosDbContext dbContext, TimePro
 
         // C5: un contrato con factura y la factura se escriben en el mismo
         // commit, aunque no haya FK entre agregados. Si faltara, es un fallo
-        // interno (§13.2), no un 500 sin cuerpo. S22: un contrato de catering
+        // interno (§13.2), no un 500 sin cuerpo. Un contrato de catering
         // PENDIENTE_CONFIRMACION o ANULADO no tiene factura.
         FacturaResumenDto? facturaDto = null;
         if (contrato.FacturaId is { } facturaId)
@@ -35,7 +35,7 @@ public sealed class GetContratoByIdHandler(ContratosDbContext dbContext, TimePro
             facturaDto = new FacturaResumenDto(factura.FacturaId.Value, factura.Estado, factura.Total.Monto, factura.Total.Moneda);
         }
 
-        var hoy = ZonaNegocio.Hoy(reloj); // S21
+        var hoy = ZonaNegocio.Hoy(reloj);
 
         var pago = contrato.Pago is null
             ? null

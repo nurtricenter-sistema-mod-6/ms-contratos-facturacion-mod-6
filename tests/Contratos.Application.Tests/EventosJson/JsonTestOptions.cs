@@ -5,7 +5,7 @@ namespace Contratos.Application.Tests.EventosJson;
 
 // DESIGN.md §9: los enums viajan como string en mayúsculas, nunca como
 // ordinal. En producción JsonStringEnumConverter se registra en Program.cs y
-// en LoggingIntegrationEventPublisher; aquí se replica esa configuración
+// en el publicador del outbox; aquí se replica esa configuración
 // para probar el contrato tal como viaja realmente.
 internal static class JsonTestOptions
 {

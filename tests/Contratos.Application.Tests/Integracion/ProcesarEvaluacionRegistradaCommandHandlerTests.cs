@@ -36,7 +36,7 @@ public class ProcesarEvaluacionRegistradaCommandHandlerTests
 
     private static void AgregarCateringVigente(FakeContratoRepository contratos, Guid pacienteId, DateOnly fecha)
     {
-        // S22: un catering vigente es uno ya confirmado por el calendario.
+        // Un catering vigente es uno ya confirmado por el calendario.
         contratos.Agregar(ContratosDePrueba.CateringActivo(pacienteId, fecha, 15));
     }
 

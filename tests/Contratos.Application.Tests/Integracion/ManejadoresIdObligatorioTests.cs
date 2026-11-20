@@ -4,7 +4,7 @@ using MediatR;
 
 namespace Contratos.Application.Tests.Integracion;
 
-// INC-17 (M3, DESIGN.md §9.2): un evento entrante sin un id obligatorio, o con el id
+// M3 (DESIGN.md §9.2): un evento entrante sin un id obligatorio, o con el id
 // vacío, incumple el contrato y lanza JsonException, para que el consumidor lo mande
 // directo a la DLQ en vez de reintentarlo.
 [Trait("Capa", "Unit")]
@@ -90,7 +90,7 @@ public class ManejadoresIdObligatorioTests
         Assert.Empty(sender.Enviados);
     }
 
-    // El comportamiento previo se mantiene: un payload válido llega a su comando.
+    // Un payload válido llega a su comando.
     [Fact]
     public async Task EvaluacionRegistrada_ConIdsValidos_EnviaElComando()
     {

@@ -7,8 +7,8 @@ using Contratos.IntegrationTests.Setup;
 
 namespace Contratos.IntegrationTests.Flujos;
 
-// S19 (REGLAS-MINIMAS D2): ninguna entrada del cliente produce un 500 y todo
-// error responde {codigo, mensaje}. S27 (D2.1): los casos genéricos usan el
+// D2: ninguna entrada del cliente produce un 500 y todo
+// error responde {codigo, mensaje}. D2.1: los casos genéricos usan el
 // código y el mensaje del catálogo común; 404 solo para un path inexistente.
 [Trait("Capa", "Integracion")]
 [Trait("Flujo", "F6-Errores")]
@@ -46,7 +46,7 @@ public sealed class ErroresTests(ContratosWebApplicationFactory factory) : IClas
         Assert.Equal("El campo 'tipoServicio' no tiene un valor válido.", mensaje);
     }
 
-    // INC-33: desde y hasta son obligatorios; sin ellos no se lista con DateOnly.MinValue.
+    // Desde y hasta son obligatorios; sin ellos no se lista con DateOnly.MinValue.
     [Fact]
     public async Task ListarContratosSinDesde_Devuelve400SolicitudInvalidaConElCampo()
     {

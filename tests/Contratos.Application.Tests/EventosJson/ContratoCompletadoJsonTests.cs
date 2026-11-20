@@ -6,7 +6,7 @@ namespace Contratos.Application.Tests.EventosJson;
 
 public class ContratoCompletadoJsonTests
 {
-    // Event catalog (ESTADO-IMPLEMENTACION.md §5), contrato.completado, published (K4, INC-11):
+    // Event catalog (§5), contrato.completado, published (K4):
     // contratoId, pacienteId, tipoServicio, fechaFin in camelCase.
     [Fact]
     public void Serializa_los_cuatro_campos_del_catalogo()

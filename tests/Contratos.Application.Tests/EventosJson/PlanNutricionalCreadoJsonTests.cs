@@ -5,7 +5,7 @@ namespace Contratos.Application.Tests.EventosJson;
 
 public class PlanNutricionalCreadoJsonTests
 {
-    // Event catalog (ESTADO-IMPLEMENTACION.md §5), plan_nutricional.creado, consumed (K4, INC-11):
+    // Event catalog (§5), plan_nutricional.creado, consumed (K4):
     // plan_id, paciente_id, fecha_inicio, fecha_fin, duracion_dias, estado, plantilla_origen_id,
     // necesidad{...} in snake_case. BC3 only needs fecha_inicio and duracion_dias (RN-01b); the
     // rest of the payload must be tolerated, not rejected.

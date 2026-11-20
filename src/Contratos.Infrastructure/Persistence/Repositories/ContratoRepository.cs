@@ -21,7 +21,7 @@ public sealed class ContratoRepository(ContratosDbContext dbContext) : IContrato
     public async Task AddAsync(Contrato entity) => await dbContext.Contratos.AddAsync(entity);
 
     // C3 (RN-19): un contrato de catering activo o pendiente de confirmación
-    // (S22) cuya vigencia solape con la fecha dada.
+    // cuya vigencia solape con la fecha dada.
     public async Task<bool> ExisteCateringActivoParaPacienteAsync(PacienteId pacienteId, DateOnly fecha)
     {
         return await dbContext.Contratos
@@ -57,7 +57,7 @@ public sealed class ContratoRepository(ContratosDbContext dbContext) : IContrato
             .ToListAsync();
     }
 
-    // S16 (C12): el proceso diario completa todos los ACTIVO vencidos.
+    // C12: el proceso diario completa todos los ACTIVO vencidos.
     public async Task<IReadOnlyCollection<Contrato>> GetActivosVencidosAsync(DateOnly hoy)
     {
         return await dbContext.Contratos
@@ -65,7 +65,7 @@ public sealed class ContratoRepository(ContratosDbContext dbContext) : IContrato
             .ToListAsync();
     }
 
-    // S22: pendientes sin respuesta de ms-catering dentro del plazo (TIMEOUT).
+    // Pendientes sin respuesta de ms-catering dentro del plazo (TIMEOUT).
     public async Task<IReadOnlyCollection<Contrato>> GetPendientesCreadosAntesDeAsync(DateTimeOffset limite)
     {
         return await dbContext.Contratos

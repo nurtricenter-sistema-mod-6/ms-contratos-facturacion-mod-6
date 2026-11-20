@@ -4,9 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Contratos.Infrastructure.Persistence;
 
-// S23: fecha_creacion y fecha_modificacion de todo lo que se crea o se modifica.
+// D8: fecha_creacion y fecha_modificacion de todo lo que se crea o se modifica.
 // Se guardan como instante (timestamptz), las fija la capa de persistencia con
-// el reloj inyectado (S21) y se devuelven en UTC-4 (ZonaNegocio.EnZona).
+// el reloj inyectado (D7) y se devuelven en UTC-4 (ZonaNegocio.EnZona).
 internal static class Auditoria
 {
     public const string Creacion = "FechaCreacion";

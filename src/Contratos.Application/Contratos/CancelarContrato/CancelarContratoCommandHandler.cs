@@ -18,7 +18,7 @@ public sealed class CancelarContratoCommandHandler(
         var contrato = await contratoRepository.GetByIdAsync(request.ContratoId)
             ?? throw new DomainException(ContratosErrors.ContratoNoEncontrado());
 
-        // C14 (S22): un contrato pendiente no es cancelable (se anula por la saga).
+        // C14: un contrato pendiente no es cancelable (se anula por la saga).
         if (contrato.FacturaId is not { } facturaId)
             throw new DomainException(ContratoErrors.NoCancelable());
 

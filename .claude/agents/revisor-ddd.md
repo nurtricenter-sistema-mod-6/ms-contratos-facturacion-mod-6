@@ -14,8 +14,7 @@ Para cada hallazgo di: archivo, línea, qué regla rompe y el cambio concreto.
 
 Busca, en este orden de gravedad:
 
-1. **Anemia.** Agregados que solo tienen propiedades y cuya lógica está en un handler. Es el
-   fallo que la Actividad 3 penaliza directamente.
+1. **Anemia.** Agregados que solo tienen propiedades y cuya lógica está en un handler.
 2. **Encapsulamiento roto.** Setters públicos, `List<T>` expuesta, entidades hijas
    construibles desde fuera del agregado, constructores públicos que saltan la validación
    del factory.

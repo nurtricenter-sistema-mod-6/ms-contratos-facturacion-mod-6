@@ -3,7 +3,7 @@ using Contratos.Application.Tests.Fakes;
 
 namespace Contratos.Application.Tests.Configuration;
 
-// S21: el "hoy" del negocio es el de America/La_Paz (UTC-4, sin horario de verano).
+// D7: el "hoy" del negocio es el de America/La_Paz (UTC-4, sin horario de verano).
 [Trait("Capa", "Unit")]
 public class ZonaNegocioTests
 {

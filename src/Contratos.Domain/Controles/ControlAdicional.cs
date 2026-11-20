@@ -14,7 +14,7 @@ public sealed class ControlAdicional : AggregateRoot
     public FacturaId FacturaId { get; }
     public bool Pagado { get; private set; }
 
-    // S23: las fija la capa de persistencia, nunca un handler.
+    // D8: las fija la capa de persistencia, nunca un handler.
     public DateTimeOffset FechaCreacion { get; private set; }
     public DateTimeOffset FechaModificacion { get; private set; }
 

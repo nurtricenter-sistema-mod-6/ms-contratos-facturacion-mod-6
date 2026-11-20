@@ -11,7 +11,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Contratos.IntegrationTests.Flujos;
 
-// T5 (M5): el inbox (message_id) y el efecto del manejador se guardan en una sola transacción.
+// M5: el inbox (message_id) y el efecto del manejador se guardan en una sola transacción.
 [Trait("Capa", "Integracion")]
 [Trait("Flujo", "F4-InboxAtomico")]
 public sealed class InboxAtomicoTests(ContratosWebApplicationFactory factory) : IClassFixture<ContratosWebApplicationFactory>

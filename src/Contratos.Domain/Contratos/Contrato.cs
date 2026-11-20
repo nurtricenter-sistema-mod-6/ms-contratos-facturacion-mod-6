@@ -12,12 +12,12 @@ public sealed class Contrato : AggregateRoot
     public DateOnly FechaContratacion { get; }
     public Vigencia Vigencia { get; private set; }
     public EstadoContrato Estado { get; private set; }
-    // S22: es null mientras un contrato de catering está PENDIENTE_CONFIRMACION;
+    // Es null mientras un contrato de catering está PENDIENTE_CONFIRMACION;
     // la factura se emite cuando la saga lo confirma.
     public FacturaId? FacturaId { get; private set; }
     public Pago? Pago { get; private set; }
 
-    // S23: las fija la capa de persistencia, nunca un handler.
+    // D8: las fija la capa de persistencia, nunca un handler.
     public DateTimeOffset FechaCreacion { get; private set; }
     public DateTimeOffset FechaModificacion { get; private set; }
 
@@ -58,7 +58,7 @@ public sealed class Contrato : AggregateRoot
         FacturaId facturaId,
         DateOnly hoy)
     {
-        // C23 (S22): el catering lo confirma el calendario; nunca nace ACTIVO.
+        // C23: el catering lo confirma el calendario; nunca nace ACTIVO.
         if (servicio.Tipo == TipoServicio.CATERING)
             throw new DomainException(ContratoErrors.CateringRequiereConfirmacion());
 
@@ -68,7 +68,7 @@ public sealed class Contrato : AggregateRoot
         return contrato;
     }
 
-    // CATERING (S22): nace PENDIENTE_CONFIRMACION y sin factura.
+    // CATERING: nace PENDIENTE_CONFIRMACION y sin factura.
     public static Contrato ContratarCatering(
         ContratoId contratoId,
         PacienteId pacienteId,
@@ -76,11 +76,11 @@ public sealed class Contrato : AggregateRoot
         Vigencia vigencia,
         DateOnly hoy)
     {
-        // C23 (S22): solo el catering espera al calendario.
+        // C23: solo el catering espera al calendario.
         if (servicio.Tipo != TipoServicio.CATERING)
             throw new DomainException(ContratoErrors.ServicioNoEsCatering());
 
-        // C4 (RN-01b, S16): un contrato de catering dura 15 o 30 días.
+        // C4 (RN-01b): un contrato de catering dura 15 o 30 días.
         if (vigencia.DuracionDias is not (15 or 30))
             throw new DomainException(ContratoErrors.DuracionInvalida());
 
@@ -100,7 +100,7 @@ public sealed class Contrato : AggregateRoot
 
     public void Confirmar(FacturaId facturaId)
     {
-        // C23 (S22): solo se confirma un contrato pendiente, y una sola vez.
+        // C23: solo se confirma un contrato pendiente, y una sola vez.
         if (Estado != EstadoContrato.PENDIENTE_CONFIRMACION)
             throw new DomainException(ContratoErrors.NoConfirmable());
 
@@ -111,7 +111,7 @@ public sealed class Contrato : AggregateRoot
 
     public void Anular(MotivoAnulacion motivo, string descripcion)
     {
-        // C23 (S22): la compensación solo aplica mientras la saga está abierta.
+        // C23: la compensación solo aplica mientras la saga está abierta.
         if (Estado != EstadoContrato.PENDIENTE_CONFIRMACION)
             throw new DomainException(ContratoErrors.NoAnulable());
 
@@ -146,7 +146,7 @@ public sealed class Contrato : AggregateRoot
 
     public void Completar(DateOnly hoy)
     {
-        // C12 (RN-20, S16): solo si estaba ACTIVO y la vigencia ya terminó. Lo
+        // C12 (RN-20): solo si estaba ACTIVO y la vigencia ya terminó. Lo
         // invoca el proceso diario (y, como red de seguridad, la recontratación).
         if (Estado != EstadoContrato.ACTIVO || hoy <= Vigencia.FechaFin)
             throw new DomainException(ContratoErrors.NoCompletable());

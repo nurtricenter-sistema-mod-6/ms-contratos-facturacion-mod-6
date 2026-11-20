@@ -19,9 +19,9 @@ public sealed record ContratoDetalleDto(
     ServicioContratadoDto Servicio,
     VigenciaDto Vigencia,
     EstadoContrato Estado,
-    // S22: null mientras el contrato de catering está PENDIENTE_CONFIRMACION.
+    // Es null mientras el contrato de catering está PENDIENTE_CONFIRMACION.
     FacturaResumenDto? Factura,
     PagoDto? Pago,
-    // S23: en UTC-4 (America/La_Paz), con desplazamiento -04:00.
+    // D8: en UTC-4 (America/La_Paz), con desplazamiento -04:00.
     DateTimeOffset FechaCreacion,
     DateTimeOffset FechaModificacion);

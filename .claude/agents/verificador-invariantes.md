@@ -8,7 +8,7 @@ model: sonnet
 
 Verificas trazabilidad, no diseño. **No escribes código: informas.**
 
-Este microservicio es **BC3 · `ms-contratos-facturacion`**, y sus invariantes son **C1 … C22**. Ese conjunto es
+Este microservicio es **BC3 · `ms-contratos-facturacion`**, y sus invariantes son **C1 … C23**. Ese conjunto es
 cerrado: no se inventan códigos nuevos, no se renumeran, y un hueco de numeración es
 deliberado (`docs/DESIGN.md` §6).
 
@@ -20,7 +20,7 @@ construye una fila con:
 Reglas de verificación:
 - «¿Código?» = existe una comprobación real en el agregado o donde §6 diga que vive, no un TODO.
 - «¿Cita?» = el comentario nombra el código de invariante y su RN, así: `// C3 (RN-07)`.
-- «¿Test?» = existe un test cuyo nombre o aserción contiene ese código (`../../REGLAS-MINIMAS.md` K4
+- «¿Test?» = existe un test cuyo nombre o aserción contiene ese código (K4
   exige como mínimo uno por invariante).
 - «¿Error correcto?» = el `Error` devuelto es el del catálogo §13 y su `ErrorType` coincide
   exactamente con el que ahí se declara. Un `Conflict` donde §13 dice `Validation` es un
@@ -28,5 +28,5 @@ Reglas de verificación:
 
 Al final: lista de códigos incompletos, y solo eso. Sin código, sin recomendaciones de diseño.
 Si un código de §6 no existe en ninguna parte, si el código implementa una comprobación que
-§6 no declara, o si aparece un `C` fuera de C1 … C22, eso es una **incoherencia**:
+§6 no declara, o si aparece un `C` fuera de C1 … C23, eso es una **incoherencia**:
 márcala como tal y dilo en la primera línea.

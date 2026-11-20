@@ -5,7 +5,7 @@ namespace Contratos.Domain.Tests.Shared;
 
 public class TypedIdsTests
 {
-    // S27 (REGLAS-MINIMAS D2.1): un id vacío es ID_INVALIDO con el mensaje del catálogo genérico.
+    // D2.1: un id vacío es ID_INVALIDO con el mensaje del catálogo genérico.
     private static void AsertarFallaConIdVacio(Action accion, string campo)
     {
         var ex = Assert.Throws<DomainException>(accion);

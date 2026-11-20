@@ -18,10 +18,10 @@ public enum ResultadoProcesamiento
 }
 
 // Inbox + despacho de un mensaje de integración, independiente de RabbitMQ para
-// poder probarlo contra una base real. REGLAS-MINIMAS M5 (T5): la fila del inbox
+// poder probarlo contra una base real. M5: la fila del inbox
 // y todas las escrituras del manejador se confirman en UNA transacción, así que
 // una caída entre ambas nunca deja el efecto aplicado sin la marca del inbox (ni
-// la marca sin el efecto). Mismo patrón que ms-logistica (P2).
+// la marca sin el efecto).
 public sealed class ProcesadorMensajeIntegracion(
     IServiceScopeFactory scopeFactory,
     TimeProvider reloj,

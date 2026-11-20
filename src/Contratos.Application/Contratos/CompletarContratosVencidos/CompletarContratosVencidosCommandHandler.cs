@@ -5,7 +5,7 @@ using MediatR;
 
 namespace Contratos.Application.Contratos.CompletarContratosVencidos;
 
-// S16 (C12): el proceso programado es quien completa los contratos ACTIVO cuya
+// C12: el proceso programado es quien completa los contratos ACTIVO cuya
 // vigencia terminó y publica contrato.completado. El cierre en la
 // recontratación (ContratarServicioCommandHandler) queda solo como red de
 // seguridad si el job todavía no corrió ese día.

@@ -10,7 +10,7 @@ public sealed class LineaFactura : Entity
     public int Cantidad { get; }
     public Money PrecioUnitario { get; }
 
-    // S23: las fija la capa de persistencia, nunca un handler.
+    // D8: las fija la capa de persistencia, nunca un handler.
     public DateTimeOffset FechaCreacion { get; private set; }
     public DateTimeOffset FechaModificacion { get; private set; }
 

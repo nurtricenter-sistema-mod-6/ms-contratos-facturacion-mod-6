@@ -12,9 +12,9 @@ public enum EstadoContrato
     ACTIVO,
     COMPLETADO,
     CANCELADO,
-    // S22: contrato de catering a la espera del calendario (saga).
+    // Contrato de catering a la espera del calendario (saga).
     PENDIENTE_CONFIRMACION,
-    // S22: compensación: el calendario se rechazó o nunca respondió.
+    // Compensación: el calendario se rechazó o nunca respondió.
     ANULADO
 }
 

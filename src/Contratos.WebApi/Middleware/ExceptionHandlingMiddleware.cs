@@ -5,11 +5,11 @@ using Npgsql;
 
 namespace Contratos.WebApi.Middleware;
 
-// DESIGN.md §13 y §13.4 (REGLAS-MINIMAS D2, S19): el único punto
+// DESIGN.md §13 y §13.4 (D2): el único punto
 // donde una excepción se vuelve un error HTTP. Ninguna entrada del cliente
 // produce un 500 y todo error responde {codigo, mensaje}.
-// Los casos genéricos usan el catálogo común (S27, REGLAS-MINIMAS §2.2 D2.1).
-// - DomainException: su ErrorType decide el estado (NotFound y Problem: S27, 400 y 409;
+// Los casos genéricos usan el catálogo común (D2.1).
+// - DomainException: su ErrorType decide el estado (NotFound y Problem: D2, 400 y 409;
 //   el 404 queda solo para un path inexistente, nunca 422).
 // - Cuerpo demasiado grande (Kestrel o límite de formulario): 413.
 // - ArgumentException: 400 VALOR_INVALIDO (DESIGN.md §13.5, Entity(Guid.Empty) de Joseco), sin
@@ -109,9 +109,9 @@ public sealed class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Ex
     {
         ErrorType.Validation => StatusCodes.Status400BadRequest,
         ErrorType.Failure => StatusCodes.Status400BadRequest,
-        ErrorType.NotFound => StatusCodes.Status400BadRequest, // S27: el 404 es solo para un path inexistente
+        ErrorType.NotFound => StatusCodes.Status400BadRequest, // D2: el 404 es solo para un path inexistente
         ErrorType.Conflict => StatusCodes.Status409Conflict,
-        ErrorType.Problem => StatusCodes.Status409Conflict, // S19: los errores de negocio son 400 o 409, nunca 422
+        ErrorType.Problem => StatusCodes.Status409Conflict, // D2: los errores de negocio son 400 o 409, nunca 422
         _ => StatusCodes.Status400BadRequest
     };
 

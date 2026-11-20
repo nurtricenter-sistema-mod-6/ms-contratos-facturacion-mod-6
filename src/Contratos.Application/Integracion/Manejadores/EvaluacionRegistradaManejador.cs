@@ -14,7 +14,7 @@ public sealed class EvaluacionRegistradaManejador(ISender sender) : IManejadorEv
     public Task ManejarAsync(string payloadJson, CancellationToken ct)
     {
         var evento = JsonEntrante.Leer<EvaluacionRegistradaIntegrationEvent>(payloadJson, JsonEntrante.CamelCase);
-        // M3 (INC-17): un id ausente o vacío incumple el contrato y va directo a la DLQ.
+        // M3: un id ausente o vacío incumple el contrato y va directo a la DLQ.
         var pacienteId = JsonEntrante.Requerido(evento.PacienteId, "pacienteId");
         var evaluacionId = JsonEntrante.Requerido(evento.EvaluacionId, "evaluacionId");
         return sender.Send(new ProcesarEvaluacionRegistradaCommand(pacienteId, evaluacionId, evento.Fecha, evento.Tipo), ct);

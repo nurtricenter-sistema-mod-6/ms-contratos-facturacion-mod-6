@@ -24,7 +24,7 @@ public sealed class ContratoConfig : IEntityTypeConfiguration<Contrato>
             .HasConversion(id => id.Value, value => PacienteId.From(value))
             .IsRequired();
 
-        // S22: null mientras el contrato de catering está PENDIENTE_CONFIRMACION.
+        // Es null mientras el contrato de catering está PENDIENTE_CONFIRMACION.
         builder.Property(c => c.FacturaId)
             .HasColumnName("factura_id")
             .HasConversion(id => id!.Value, value => FacturaId.From(value));
@@ -36,10 +36,10 @@ public sealed class ContratoConfig : IEntityTypeConfiguration<Contrato>
         builder.Property(c => c.Estado)
             .HasColumnName("estado")
             .HasConversion<string>()
-            .HasMaxLength(30) // PENDIENTE_CONFIRMACION tiene 22 caracteres (S22)
+            .HasMaxLength(30) // PENDIENTE_CONFIRMACION tiene 22 caracteres
             .IsRequired();
 
-        // S22: la respuesta de la saga (calendario.*) y el job de TIMEOUT pueden
+        // La respuesta de la saga (calendario.*) y el job de TIMEOUT pueden
         // tocar el mismo contrato a la vez; xmin de PostgreSQL detecta la carrera.
         builder.Property<uint>("Version").IsRowVersion();
 
@@ -81,10 +81,10 @@ public sealed class ContratoConfig : IEntityTypeConfiguration<Contrato>
             });
         });
 
-        // C3/RN-19 (DESIGN.md §14.3): respaldo físico único. C12 (proceso diario, S16, y la
+        // C3/RN-19 (DESIGN.md §14.3): respaldo físico único. C12 (proceso diario, y la
         // red de seguridad al recontratar) garantiza que ningún contrato vencido
         // conserva ACTIVO. Un catering PENDIENTE_CONFIRMACION también ocupa el
-        // lugar (S22).
+        // lugar.
         // El nombre va en HasIndex(..., "nombre"), no solo en HasDatabaseName():
         // dos HasIndex() sobre la MISMA propiedad sin nombre en la firma se
         // fusionan en un único índice (EF Core reutiliza el IndexBuilder por

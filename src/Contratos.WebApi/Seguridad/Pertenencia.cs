@@ -2,7 +2,7 @@ using System.Security.Claims;
 
 namespace Contratos.WebApi.Seguridad;
 
-// S4 (REGLAS-MINIMAS): con rol paciente, el recurso solo es accesible si el claim paciente_id
+// S4: con rol paciente, el recurso solo es accesible si el claim paciente_id
 // que emite el Gateway es el paciente pedido. Sin claim, o con un claim ilegible, no hay acceso.
 public static class Pertenencia
 {

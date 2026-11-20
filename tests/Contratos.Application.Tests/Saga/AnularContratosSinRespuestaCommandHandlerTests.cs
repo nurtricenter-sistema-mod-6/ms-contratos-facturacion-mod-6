@@ -6,7 +6,7 @@ using Contratos.Domain.Shared;
 
 namespace Contratos.Application.Tests.Saga;
 
-// S22: el job anula con TIMEOUT los pendientes que no recibieron respuesta en el plazo.
+// El job anula con TIMEOUT los pendientes que no recibieron respuesta en el plazo.
 [Trait("Capa", "Unit")]
 public class AnularContratosSinRespuestaCommandHandlerTests
 {

@@ -22,7 +22,7 @@ public static class ContratosErrors
         "El paciente ya tiene un contrato de catering activo y vigente.",
         ErrorType.Conflict);
 
-    // C4_DURACION_INVALIDA vive en Domain (ContratoErrors.DuracionInvalida, S16).
+    // C4_DURACION_INVALIDA vive en Domain (ContratoErrors.DuracionInvalida).
 
     // C13, mitad de Application: el pago no cubre exactamente el total de la
     // factura, en su misma moneda. La otra mitad (unicidad del pago) es

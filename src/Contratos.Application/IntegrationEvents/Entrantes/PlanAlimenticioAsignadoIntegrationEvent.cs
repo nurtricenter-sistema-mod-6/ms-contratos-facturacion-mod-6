@@ -1,6 +1,6 @@
 ﻿namespace Contratos.Application.IntegrationEvents.Entrantes;
 
-// BC2 -> BC3 (catálogo de eventos (ESTADO-IMPLEMENTACION.md §5)). `fechaInicio` y `duracionDias` se guardan
+// BC2 -> BC3 (catálogo de eventos §5). `fechaInicio` y `duracionDias` se guardan
 // (RN-01b); `detalle` se deserializa completo, con sus tres niveles, y se
 // descarta — tipado y no como JsonElement opaco (DESIGN.md §9.2).
 public sealed record PlanAlimenticioAsignadoIntegrationEvent(
@@ -26,7 +26,7 @@ public sealed record RecetaDetalle(
     decimal Cantidad,
     string Unidad);
 
-// Vocabulario de BC2 (catálogo de eventos (ESTADO-IMPLEMENTACION.md §5)); se declara aquí, no en Domain, porque
+// Vocabulario de BC2 (catálogo de eventos §5); se declara aquí, no en Domain, porque
 // BC3 no modela nada más de ese vocabulario: el detalle se descarta completo.
 public enum TipoComida
 {

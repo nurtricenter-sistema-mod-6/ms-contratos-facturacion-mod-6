@@ -25,7 +25,7 @@ public sealed record Servicio
     public static Servicio Crear(TipoServicio tipo, string nombre, Money precio)
     {
         // C15 (RN-26): el nombre del servicio es obligatorio. Mismo caso y mismo
-        // código que el catálogo (S27: un código, un caso).
+        // código que el catálogo (D2: un código, un caso).
         if (string.IsNullOrWhiteSpace(nombre))
             throw new DomainException(ServicioCatalogoErrors.NombreRequerido());
 

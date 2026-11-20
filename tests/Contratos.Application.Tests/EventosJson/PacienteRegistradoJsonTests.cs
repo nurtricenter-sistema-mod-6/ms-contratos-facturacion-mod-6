@@ -5,7 +5,7 @@ namespace Contratos.Application.Tests.EventosJson;
 
 public class PacienteRegistradoJsonTests
 {
-    // catálogo de eventos (ESTADO-IMPLEMENTACION.md §5): pacienteId, nombre, nroIdentificacion y contacto (objeto
+    // catálogo de eventos (§5): pacienteId, nombre, nroIdentificacion y contacto (objeto
     // anidado, no aplanado), aunque BC3 descarte el valor de contacto.
     [Fact]
     public void Deserializa_el_contacto_anidado()

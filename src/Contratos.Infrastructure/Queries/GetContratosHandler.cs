@@ -20,7 +20,7 @@ public sealed class GetContratosHandler(ContratosDbContext dbContext, TimeProvid
             .Where(c => c.FechaContratacion >= request.Desde && c.FechaContratacion <= request.Hasta)
             .ToListAsync(cancellationToken);
 
-        var hoy = ZonaNegocio.Hoy(reloj); // S21
+        var hoy = ZonaNegocio.Hoy(reloj);
 
         return contratos
             .Select(c => new { Contrato = c, Estado = c.EstadoDerivado(hoy) })

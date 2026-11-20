@@ -5,7 +5,7 @@ namespace Contratos.Application.Tests.EventosJson;
 
 public class PlanAlimenticioAsignadoJsonTests
 {
-    // catálogo de eventos (ESTADO-IMPLEMENTACION.md §5): planId, pacienteId, fechaInicio, duracionDias y detalle
+    // catálogo de eventos (§5): planId, pacienteId, fechaInicio, duracionDias y detalle
     // completo de tres niveles (DiaDetalle -> TiempoDetalle -> RecetaDetalle),
     // con "dia" como fecha absoluta, no un número relativo.
     [Fact]

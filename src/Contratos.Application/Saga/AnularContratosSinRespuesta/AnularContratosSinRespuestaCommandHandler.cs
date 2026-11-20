@@ -6,7 +6,7 @@ using MediatR;
 
 namespace Contratos.Application.Saga.AnularContratosSinRespuesta;
 
-// S22, paso 3: anula con TIMEOUT los contratos PENDIENTE_CONFIRMACION creados
+// Saga de catering, paso 3: anula con TIMEOUT los contratos PENDIENTE_CONFIRMACION creados
 // hace más de SagaOptions.TimeoutMinutos. Si un calendario.creado confirma
 // uno de ellos a la vez, el token de concurrencia del contrato hace fallar
 // este commit y el siguiente ciclo ya no lo encuentra pendiente.

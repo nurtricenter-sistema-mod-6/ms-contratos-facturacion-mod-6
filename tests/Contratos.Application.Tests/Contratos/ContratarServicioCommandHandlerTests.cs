@@ -300,7 +300,7 @@ public class ContratarServicioCommandHandlerTests
         Assert.Equal(121m, factura.Total.Monto);
     }
 
-    // S22: el catering nace pendiente y sin factura; se factura al confirmarse.
+    // El catering nace pendiente y sin factura; se factura al confirmarse.
     [Fact]
     public async Task Handle_Catering_NacePendienteYNoEmiteFactura()
     {
@@ -320,7 +320,7 @@ public class ContratarServicioCommandHandlerTests
         Assert.Equal(1, e.UnitOfWork.Commits);
     }
 
-    // S22 + C3: un catering pendiente también bloquea un segundo catering solapado.
+    // C3: un catering pendiente también bloquea un segundo catering solapado.
     [Fact]
     public async Task Handle_SegundoCateringMientrasElPrimeroEstaPendiente_FallaConC3()
     {
@@ -336,7 +336,7 @@ public class ContratarServicioCommandHandlerTests
         Assert.Equal("C3_CATERING_YA_ACTIVO", ex.Error.Code);
     }
 
-    // S19: una réplica con plan activo pero sin fecha de inicio no puede producir un 500.
+    // D2: una réplica con plan activo pero sin fecha de inicio no puede producir un 500.
     [Fact]
     public async Task Handle_CateringConPlanActivoSinFechaDeInicio_FallaConC2()
     {
@@ -351,7 +351,7 @@ public class ContratarServicioCommandHandlerTests
         Assert.Equal("C2_SIN_PLAN_ACTIVO", ex.Error.Code);
     }
 
-    // S21: a las 23:30 de La Paz ya es el día siguiente en UTC; "hoy" sigue siendo el de La Paz.
+    // D7: a las 23:30 de La Paz ya es el día siguiente en UTC; "hoy" sigue siendo el de La Paz.
     [Fact]
     public async Task Handle_SinFechaDeInicioALas2330EnLaPaz_UsaElDiaDeLaPazYNoElDeUtc()
     {

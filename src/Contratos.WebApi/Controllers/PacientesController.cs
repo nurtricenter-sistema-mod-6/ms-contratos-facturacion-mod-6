@@ -36,6 +36,6 @@ public sealed class PacientesController(ISender sender) : ControllerBase
 
     // S4: la pertenencia se comprueba antes de leer, así un paciente no distingue un id
     // inexistente de uno ajeno (§13.4).
-    // S26, S27: el mismo código y mensaje que la denegación por rol en todo el sistema.
+    // D2.1: el mismo código y mensaje que la denegación por rol en todo el sistema.
     private static ObjectResult RecursoAjeno() => RespuestasDeError.ComoResultado(ErroresGenericos.AccesoDenegado);
 }

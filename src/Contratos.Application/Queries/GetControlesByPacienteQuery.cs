@@ -12,6 +12,6 @@ public sealed record ControlDto(
     string Moneda,
     bool Pagado,
     Guid FacturaId,
-    // S23: en UTC-4 (America/La_Paz), con desplazamiento -04:00.
+    // D8: en UTC-4 (America/La_Paz), con desplazamiento -04:00.
     DateTimeOffset FechaCreacion,
     DateTimeOffset FechaModificacion);

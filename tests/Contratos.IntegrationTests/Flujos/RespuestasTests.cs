@@ -14,7 +14,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace Contratos.IntegrationTests.Flujos;
 
-// S27 (REGLAS-MINIMAS A5, H2, S8): todo éxito es 200 con el recurso en JSON,
+// A5, H2 y S8: todo éxito es 200 con el recurso en JSON,
 // /health responde un JSON único con la base y el broker, la autenticación es
 // la política por defecto y un token con varios roles no tiene ninguno.
 [Trait("Capa", "Integracion")]

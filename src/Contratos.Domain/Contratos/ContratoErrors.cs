@@ -24,14 +24,13 @@ public static class ContratoErrors
         "Solo se completa un contrato ACTIVO cuya vigencia ya terminó.",
         ErrorType.Conflict);
 
-    // C4 (RN-01b, S16): un contrato de catering dura 15 o 30 días. Se movió de
-    // ContratarServicioCommandHandler al agregado.
+    // C4 (RN-01b): un contrato de catering dura 15 o 30 días.
     public static Error DuracionInvalida() => new(
         "C4_DURACION_INVALIDA",
         "La duración del plan alimenticio debe ser de 15 o 30 días.",
         ErrorType.Validation);
 
-    // C23 (S22): saga de contratación de catering.
+    // C23: saga de contratación de catering.
     public static Error CateringRequiereConfirmacion() => new(
         "C23_CATERING_REQUIERE_CONFIRMACION",
         "Un contrato de catering nace pendiente de confirmación: se factura al confirmarse el calendario.",

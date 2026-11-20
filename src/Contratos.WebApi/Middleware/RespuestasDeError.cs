@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Contratos.WebApi.Middleware;
 
-// DESIGN.md §13.4 (REGLAS-MINIMAS D2, S19): el único que escribe el cuerpo de
+// DESIGN.md §13.4 (D2): el único que escribe el cuerpo de
 // error {codigo, mensaje}.
 public static class RespuestasDeError
 {

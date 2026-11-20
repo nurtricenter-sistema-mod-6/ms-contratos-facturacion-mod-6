@@ -1,8 +1,6 @@
 # ms-contratos-facturacion (BC3: Contratos y Facturación) con su propia base PostgreSQL 16.
-# Requiere la infraestructura del grupo (Consul, RabbitMQ, API Gateway) en la red nurtricenter_net:
-#   cd ../../ms-api-gateway && docker compose up -d --build
-# Luego:  docker compose up -d --build
-# El sistema completo se levanta desde ms-api-gateway/docker-compose.sistema.yml.
+# Requiere la infraestructura del grupo (Consul, RabbitMQ, API Gateway) en la red nurtricenter_net,
+# que levanta el docker-compose del repositorio ms-api-gateway. Luego:  docker compose up -d --build
 name: ms-contratos-facturacion
 
 services:

@@ -4,8 +4,8 @@ using Contratos.IntegrationTests.Setup;
 
 namespace Contratos.IntegrationTests.Flujos;
 
-// S23: fecha_creacion y fecha_modificacion las fija la persistencia con el reloj
-// inyectado (S21) y se devuelven en UTC-4 (-04:00).
+// D8: fecha_creacion y fecha_modificacion las fija la persistencia con el reloj
+// inyectado (D7) y se devuelven en UTC-4 (-04:00).
 [Trait("Capa", "Integracion")]
 [Trait("Flujo", "F7-Auditoria")]
 public sealed class AuditoriaTests(ContratosWebApplicationFactory factory) : IClassFixture<ContratosWebApplicationFactory>
@@ -26,7 +26,7 @@ public sealed class AuditoriaTests(ContratosWebApplicationFactory factory) : ICl
             var creado = await _client.PostAsJsonAsync("/api/servicios",
                 new { tipo = "EVALUACION", nombre = "Evaluación de auditoría", precio = 200m, moneda = "BOB" });
             creado.EnsureSuccessStatusCode();
-            // S27: la creación devuelve el servicio completo, no un Guid suelto.
+            // A5: la creación devuelve el servicio completo, no un Guid suelto.
             servicioId = (await creado.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("servicioId").GetGuid();
 
             factory.Reloj.Ahora = modificacion;

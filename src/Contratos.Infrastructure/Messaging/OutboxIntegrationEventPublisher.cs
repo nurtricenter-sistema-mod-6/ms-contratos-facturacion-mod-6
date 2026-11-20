@@ -6,7 +6,7 @@ using Contratos.Infrastructure.Persistence;
 
 namespace Contratos.Infrastructure.Messaging;
 
-// Reemplaza a LoggingIntegrationEventPublisher (DESIGN.md §21.1). No publica:
+// DESIGN.md §21.1. No publica:
 // agrega la fila a OutboxMessages en el MISMO DbContext. Las políticas corren
 // dentro de UnitOfWork.CommitAsync, antes de SaveChangesAsync (DESIGN.md §14), así que
 // el evento se guarda atómicamente con los agregados. La publicación real a
@@ -20,7 +20,7 @@ public sealed class OutboxIntegrationEventPublisher(ContratosDbContext dbContext
         [typeof(FacturaEmitidaIntegrationEvent)] = "factura.emitida",
         [typeof(ContratoCanceladoIntegrationEvent)] = "contrato.cancelado",
         [typeof(ContratoCompletadoIntegrationEvent)] = "contrato.completado",
-        // S22: saga de contratación de catering (ESTADO-IMPLEMENTACION.md §5.1).
+        // Saga de contratación de catering (catálogo de eventos §5.1).
         [typeof(ContratoConfirmadoIntegrationEvent)] = "contrato.confirmado",
         [typeof(ContratoAnuladoIntegrationEvent)] = "contrato.anulado",
     };

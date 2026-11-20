@@ -3,7 +3,7 @@ using Joseco.DDD.Core.Abstractions;
 
 namespace Contratos.Domain.Contratos;
 
-// S22: fin de la saga de catering. La factura viaja en su propio FacturaEmitida.
+// Fin de la saga de catering. La factura viaja en su propio FacturaEmitida.
 public sealed record ContratoConfirmado(
     ContratoId ContratoId,
     PacienteId PacienteId,

@@ -3,7 +3,7 @@ using MediatR;
 
 namespace Contratos.Application.Saga.AnularContratoCatering;
 
-// S22: compensación de la saga (calendario.rechazado).
+// Compensación de la saga (calendario.rechazado).
 public sealed record AnularContratoCateringCommand(
     Guid ContratoId,
     MotivoAnulacion Motivo,

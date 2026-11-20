@@ -26,7 +26,7 @@ public sealed class PublicarContratoCanceladoHandler(
             contrato.PacienteId.Value,
             contrato.Servicio.Tipo,
             notification.FacturaId.Value,
-            ZonaNegocio.Hoy(reloj), // S21
+            ZonaNegocio.Hoy(reloj),
             null);
 
         await integrationEventPublisher.PublishAsync(evento, cancellationToken);

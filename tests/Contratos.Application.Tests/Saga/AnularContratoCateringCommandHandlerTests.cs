@@ -5,7 +5,7 @@ using Contratos.Domain.Shared;
 
 namespace Contratos.Application.Tests.Saga;
 
-// S22: calendario.rechazado compensa: el contrato pendiente pasa a ANULADO.
+// calendario.rechazado compensa: el contrato pendiente pasa a ANULADO.
 [Trait("Capa", "Unit")]
 public class AnularContratoCateringCommandHandlerTests
 {

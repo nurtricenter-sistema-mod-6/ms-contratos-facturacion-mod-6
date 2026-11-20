@@ -3,9 +3,8 @@ using Microsoft.EntityFrameworkCore.Design;
 
 namespace Contratos.Infrastructure.Persistence;
 
-// Solo para herramientas de diseño (dotnet ef migrations add/database update),
-// antes de que Contratos.WebApi componga su propio contenedor de DI en fase 5
-// (§14 del DESIGN: cadena de conexión de desarrollo local).
+// Solo para herramientas de diseño (dotnet ef migrations add/database update):
+// usa la cadena de conexión de desarrollo local (DESIGN.md §14).
 public sealed class ContratosDbContextFactory : IDesignTimeDbContextFactory<ContratosDbContext>
 {
     public ContratosDbContext CreateDbContext(string[] args)

@@ -13,7 +13,7 @@ public sealed class FakeContratoRepository : IContratoRepository
     // Instrumentación de espía para Handle_MismaEvaluacionDosVeces_LaSegundaVezNiSiquieraConsultaLaVigenciaDelCatering.
     public int TieneCateringVigenteEnAsyncLlamadas { get; private set; }
 
-    // S23: en la base la fecha de creación la fija la persistencia; el fake la recibe.
+    // D8: en la base la fecha de creación la fija la persistencia; el fake la recibe.
     private readonly Dictionary<Guid, DateTimeOffset> _creadoEn = [];
 
     public void Agregar(Contrato contrato, DateTimeOffset? creadoEn = null)

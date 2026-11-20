@@ -5,7 +5,7 @@ namespace Contratos.Application.Tests.EventosJson;
 
 public class EvaluacionRegistradaJsonTests
 {
-    // catálogo de eventos (ESTADO-IMPLEMENTACION.md §5): pacienteId, evaluacionId, fecha y tipo. `tipo` viaja
+    // catálogo de eventos (§5): pacienteId, evaluacionId, fecha y tipo. `tipo` viaja
     // como string en mayúsculas (TipoEvaluacion es vocabulario de BC1 que BC3
     // no modela como enum — DESIGN.md §5.5/§5.6).
     [Fact]

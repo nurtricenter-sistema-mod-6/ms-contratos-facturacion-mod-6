@@ -7,7 +7,7 @@ paths:
 
 # Reglas de la capa Domain
 
-Fuente vinculante: `docs/DESIGN.md` §5 y §6 de este microservicio, y `../../REGLAS-MINIMAS.md`.
+Fuente vinculante: `docs/DESIGN.md` §5 y §6 de este microservicio, y las reglas comunes de `CLAUDE.md`.
 
 ## Encapsulamiento
 - Propiedades con `private set` o solo getter. Ningún setter público.
@@ -17,7 +17,7 @@ Fuente vinculante: `docs/DESIGN.md` §5 y §6 de este microservicio, y `../../RE
 
 ## Invariantes
 - Se comprueban dentro del agregado, antes de mutar estado.
-- Cada una cita su código en el comentario: `// P3 (RN-07)`.
+- Cada una cita su código en el comentario: `// C11 (RN-25)`.
 - Fallan lanzando `throw new DomainException(<Agregado>Errors.<Nombre>(...))` (`docs/DESIGN.md` §13).
 - El catálogo de errores está en `docs/DESIGN.md` §13, con su `ErrorType` exacto.
   **Copiar el `ErrorType` de un error parecido es un bug**: un mismo código puede
@@ -38,7 +38,7 @@ Fuente vinculante: `docs/DESIGN.md` §5 y §6 de este microservicio, y `../../RE
   a enum, número, `Guid` o fecha usa `TryParse`; si falla, `DomainException` con código
   de catálogo. `Enum.Parse<T>(...)` sin guarda devuelve 500 donde debía devolver 400.
 - `DateTime.Now` y `DateTime.UtcNow`. Recibir la fecha como parámetro (el «hoy» sale de
-  `ZonaNegocio.Hoy(TimeProvider)`, S21) para que los tests sean deterministas (`docs/DESIGN.md` §9.3).
+  `ZonaNegocio.Hoy(TimeProvider)`, D7) para que los tests sean deterministas (`docs/DESIGN.md` §9.3).
 - `Guid` externo en el constructor de un agregado: `Entity(Guid.Empty)` del paquete
   lanza `ArgumentException`. Los IDs se generan con `Guid.NewGuid()` dentro del factory.
 
@@ -47,7 +47,7 @@ Fuente vinculante: `docs/DESIGN.md` §5 y §6 de este microservicio, y `../../RE
   son de referencia, para que la ausencia sea `null` y no `default`.
 - Todo VO de varios campos expone `Clonar()` con copia profunda (`docs/DESIGN.md` §14).
 - `Money` para todo importe. `decimal` suelto está prohibido, y `Money` valida su
-  moneda contra la lista cerrada `{ BOB, USD }` (catálogo de eventos, `../../ESTADO-IMPLEMENTACION.md` §5).
+  moneda contra la lista cerrada `{ BOB, USD }` (catálogo de eventos §5).
 
 ## Eventos de dominio
 - `sealed record <Nombre> : DomainEvent` en `Domain/<Agregado>/Events/`.
@@ -55,4 +55,4 @@ Fuente vinculante: `docs/DESIGN.md` §5 y §6 de este microservicio, y `../../RE
   produce el cambio, después de validar.
 - `DomainEvent.OccuredOn` va con una sola `r` y el paquete lo fija con `DateTime.Now`.
   **Ningún evento de integración lo lee**: las fechas de negocio salen del `TimeProvider`
-  inyectado en UTC-4 (S21) (`docs/DESIGN.md` §9.3).
+  inyectado en UTC-4 (D7, `docs/DESIGN.md` §9.3).

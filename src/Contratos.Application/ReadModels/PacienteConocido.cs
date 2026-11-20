@@ -11,7 +11,7 @@ public sealed class PacienteConocido
     public string Nombre { get; set; } = string.Empty;
     public string NroIdentificacion { get; set; } = string.Empty;
 
-    // Catálogo de eventos (ESTADO-IMPLEMENTACION.md §5): distingue "reprocesan el mismo plan" de "llegó un plan distinto".
+    // Catálogo de eventos (§5): distingue "reprocesan el mismo plan" de "llegó un plan distinto".
     public Guid? PlanId { get; set; }
     public bool TienePlanActivo { get; set; }
 
@@ -19,7 +19,7 @@ public sealed class PacienteConocido
     public DateOnly? PlanFechaInicio { get; set; }
     public int? PlanDuracionDias { get; set; }
 
-    // S23: las fija la capa de persistencia, nunca un handler.
+    // D8: las fija la capa de persistencia, nunca un handler.
     public DateTimeOffset FechaCreacion { get; init; }
     public DateTimeOffset FechaModificacion { get; init; }
 }

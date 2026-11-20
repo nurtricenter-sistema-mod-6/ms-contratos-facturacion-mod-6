@@ -20,7 +20,7 @@ public sealed class RegistrarPagoCommandHandler(
         var contrato = await contratoRepository.GetByIdAsync(request.ContratoId)
             ?? throw new DomainException(ContratosErrors.ContratoNoEncontrado());
 
-        // C14 (S22): un contrato pendiente todavía no tiene factura que pagar.
+        // C14: un contrato pendiente todavía no tiene factura que pagar.
         if (contrato.FacturaId is not { } facturaId)
             throw new DomainException(ContratoErrors.EstadoInvalido());
 
@@ -36,7 +36,7 @@ public sealed class RegistrarPagoCommandHandler(
         if (monto != factura.Total)
             throw new DomainException(ContratosErrors.PagoNoCoincideConTotal());
 
-        var hoy = ZonaNegocio.Hoy(reloj); // S21
+        var hoy = ZonaNegocio.Hoy(reloj);
         contrato.RegistrarPago(Pago.Crear(hoy, monto, request.Referencia));
         factura.MarcarPagada();
 

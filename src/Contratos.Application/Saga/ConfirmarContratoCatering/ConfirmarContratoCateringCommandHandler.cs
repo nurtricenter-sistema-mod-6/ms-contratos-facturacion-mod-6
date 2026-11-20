@@ -7,7 +7,7 @@ using MediatR;
 
 namespace Contratos.Application.Saga.ConfirmarContratoCatering;
 
-// S22, paso 2a: el contrato pasa a ACTIVO y se emite su factura en el mismo
+// Saga de catering, paso 2a: el contrato pasa a ACTIVO y se emite su factura en el mismo
 // commit (C5): "al momento de la contratación" es al confirmarse. El precio es
 // el que quedó congelado en el contrato al contratar (C15/RN-26).
 //

@@ -7,7 +7,7 @@ using Npgsql;
 
 namespace Contratos.IntegrationTests.Flujos;
 
-// S27 (REGLAS-MINIMAS D2.1): los casos genéricos que el cliente no puede provocar
+// D2.1: los casos genéricos que el cliente no puede provocar
 // por HTTP en el TestServer (límite de Kestrel, carrera de concurrencia, base caída)
 // se prueban sobre el middleware: mismo código y mismo mensaje del catálogo común.
 [Trait("Capa", "Unit")]

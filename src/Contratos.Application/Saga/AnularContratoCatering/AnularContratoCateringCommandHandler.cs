@@ -5,7 +5,7 @@ using MediatR;
 
 namespace Contratos.Application.Saga.AnularContratoCatering;
 
-// S22, paso 2b: el contrato pendiente pasa a ANULADO y se publica
+// Saga de catering, paso 2b: el contrato pendiente pasa a ANULADO y se publica
 // contrato.anulado. No hay factura que compensar: se emite al confirmar.
 //
 // Idempotente (M6): un contrato desconocido o que ya no está pendiente no

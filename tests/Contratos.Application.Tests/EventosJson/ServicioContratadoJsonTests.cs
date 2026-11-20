@@ -6,7 +6,7 @@ namespace Contratos.Application.Tests.EventosJson;
 
 public class ServicioContratadoJsonTests
 {
-    // catálogo de eventos (ESTADO-IMPLEMENTACION.md §5): siete campos. duracionDias es nulo salvo CATERING;
+    // catálogo de eventos (§5): siete campos. duracionDias es nulo salvo CATERING;
     // fechaInicio nunca es nulo, ni siquiera fuera de CATERING.
     [Fact]
     public void Serializa_los_siete_campos_con_duracionDias_nulo_fuera_de_catering()
