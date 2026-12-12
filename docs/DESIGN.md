@@ -999,7 +999,7 @@ Todos los mensajes además pasan por el **inbox** (`eventos_procesados`, `messag
 **Serialización de los eventos (M7).**
 
 - Cada evento conserva el estilo de su productor: BC3 publica en **camelCase** con enums como string en mayúsculas y fechas `date` como `YYYY-MM-DD` (`Infrastructure/Messaging/JsonEventos.cs`: `JsonSerializerDefaults.Web` + `JsonStringEnumConverter`, nunca ordinales). Al consumir, `JsonEntrante` usa camelCase para los servicios .NET y snake_case para los de Python (`plan_nutricional.creado`, `calendario.*`), sin distinguir mayúsculas al leer.
-- **Ningún evento de integración depende de `DomainEvent.OccuredOn`**: `Joseco.DDD.Core` lo fija con `DateTime.Now` (hora local) y el paquete no se puede modificar. Las fechas de negocio de los eventos salen del `TimeProvider` inyectado (D7): `fechaCancelacion` es el día de negocio de La Paz (`DateOnly`, `yyyy-MM-dd`, `ZonaNegocio.Hoy`), y `fechaConfirmacion` y `fechaAnulacion` son instantes en UTC-4 (`-04:00`) y las marcas técnicas del outbox (`ocurrido_en`, `procesado_en`) usan `DateTime.UtcNow`.
+- **Ningún evento de integración depende de `DomainEvent.OccuredOn`**: `Joseco.DDD.Core` lo fija con `DateTime.Now` (hora local) y el paquete no se puede modificar. Las fechas de negocio de los eventos salen del `TimeProvider` inyectado (D7): `fechaCancelacion` es el día de negocio de La Paz (`DateOnly`, `yyyy-MM-dd`, `ZonaNegocio.Hoy`), y `fechaConfirmacion` y `fechaAnulacion` son instantes en UTC-4 (`-04:00`); la marca técnica `ocurrido_en` del outbox usa `DateTime.UtcNow`, y `procesado_en` y `fallido_en` salen del `TimeProvider` del relay.
 - Un payload que viola el contrato (JSON ilegible o identificador obligatorio ausente) va a la DLQ sin reintento (§21.3).
 
 ### 9.4 Read models
@@ -1616,7 +1616,9 @@ No es un agregado: no tiene `IRepository<T>`, no emite eventos y se persiste con
 | `outbox_messages` | `id` | `uuid` (PK) | `ValueGeneratedNever()`; es el `message_id` del evento publicado |
 | | `tipo`, `routing_key` | `varchar(200)` | Nombre del tipo y routing key del evento |
 | | `payload` | `text` | JSON camelCase del evento (§9.3) |
-| | `ocurrido_en`, `procesado_en` | `timestamp` / `timestamp` nulable | `procesado_en` lo fija el relay al confirmar la publicación; índice sobre `procesado_en` |
+| | `ocurrido_en`, `procesado_en` | `timestamp` / `timestamp` nulable | `procesado_en` lo fija el relay al confirmar la publicación |
+| | `intentos`, `ultimo_error` | `integer` (`DEFAULT 0`) / `varchar(500)` nulable | Fallos de publicación con el broker disponible y el último mensaje de error |
+| | `fallido_en` | `timestamp` nulable | El relay la fija al llegar a 10 intentos: la fila se aparta y deja de bloquear la cola. Índice sobre `(procesado_en, fallido_en, ocurrido_en)` |
 | `eventos_procesados` | `message_id` | `varchar(100)` (PK) | Inbox: un `message_id` ya procesado no se vuelve a aplicar |
 | | `routing_key` | `varchar(200)` | |
 | | `payload` | `text` | |
@@ -1679,7 +1681,7 @@ No es un agregado: no tiene `IRepository<T>`, no emite eventos y se persiste con
 
 ### 14.6 Migraciones, concurrencia y unidad de trabajo
 
-- **Migraciones** (`Infrastructure/Migrations/`): `InicialContratos` (esquema de los cinco agregados y la réplica), `MensajeriaOutboxInbox` (`outbox_messages`, `eventos_procesados`) y `SagaCateringYFechasDeAuditoria` (estado `PENDIENTE_CONFIRMACION`/`ANULADO`, `factura_id` nulable, `fecha_creacion`/`fecha_modificacion`; las filas existentes toman `now()` del momento de migrar). Se generan con `dotnet ef migrations add` y se aplican al arrancar (§17.3). `ContratosDbContextFactory` permite generarlas en tiempo de diseño.
+- **Migraciones** (`Infrastructure/Migrations/`): `InicialContratos` (esquema de los cinco agregados y la réplica), `MensajeriaOutboxInbox` (`outbox_messages`, `eventos_procesados`) `SagaCateringYFechasDeAuditoria` (estado `PENDIENTE_CONFIRMACION`/`ANULADO`, `factura_id` nulable, `fecha_creacion`/`fecha_modificacion`; las filas existentes toman `now()` del momento de migrar) y `OutboxTopeDeIntentos` (`intentos`, `ultimo_error` y `fallido_en` en `outbox_messages`). Se generan con `dotnet ef migrations add` y se aplican al arrancar (§17.3). `ContratosDbContextFactory` permite generarlas en tiempo de diseño.
 - **Concurrencia**: `Contrato` tiene un token de concurrencia sobre `xmin` (`IsRowVersion`) que resuelve la carrera entre una respuesta de la saga y el TIMEOUT; la colisión sale como 409 `CONFLICTO_DE_CONCURRENCIA` (§13.4).
 - **Unidad de trabajo**: `UnitOfWork.CommitAsync` recoge los `DomainEvents` del `ChangeTracker`, los limpia, los publica por MediatR (las políticas escriben en el outbox, §8.2) y **después** llama a `SaveChangesAsync`: agregados y outbox entran en una sola transacción. `ContratosDbContext` ignora el tipo `DomainEvent`. Cada handler hace a lo sumo un `CommitAsync`.
 
@@ -1807,15 +1809,15 @@ Es la defensa automática contra que un contrato se rompa de un lado sin que el 
 |---|---|---|---|
 | Domain | `Contratos.Domain.Tests` | §15.1 | `dotnet test tests/Contratos.Domain.Tests` |
 | Application | `Contratos.Application.Tests` | §15.2 y §15.3 | `dotnet test tests/Contratos.Application.Tests` |
-| Integración | `Contratos.IntegrationTests` | Flujos F4 a F10 (§21.6); `MiddlewareDeErroresTests` lleva `Capa=Unit` porque no usa la base | `dotnet test --filter Capa=Integracion` (requiere Docker) |
+| Integración | `Contratos.IntegrationTests` | Flujos F4 a F11 (§21.6); `MiddlewareDeErroresTests` lleva `Capa=Unit` porque no usa la base | `dotnet test --filter Capa=Integracion` (requiere Docker) |
 
-El rasgo `Capa=Unit` solo lo llevan algunas clases (`ContratoSagaTests`, las de `Saga/` y `Tareas/` de Application, `ZonaNegocioTests` y `MiddlewareDeErroresTests`): `dotnet test --filter Capa=Unit` **no** ejecuta todo Domain y Application, que se corren por proyecto como indica la tabla. Regla de cobertura (K4): un test por invariante, un test de contrato por evento y el Outbox y el Inbox con al menos un test de integración (F4 el Inbox; F10 el Outbox, que lee la tabla `outbox_messages` con el publicador real).
+El rasgo `Capa=Unit` solo lo llevan algunas clases (`ContratoSagaTests`, las de `Saga/` y `Tareas/` de Application, `ZonaNegocioTests` y `MiddlewareDeErroresTests`): `dotnet test --filter Capa=Unit` **no** ejecuta todo Domain y Application, que se corren por proyecto como indica la tabla. Regla de cobertura (K4): un test por invariante, un test de contrato por evento y el Outbox y el Inbox con al menos un test de integración (F4 el Inbox; F10 la escritura del Outbox, que lee la tabla `outbox_messages` con el publicador real, y F11 el relay).
 
 | Qué no se prueba | Riesgo aceptado |
 |---|---|
 | **Concurrencia real sobre C3** | Dos contrataciones simultáneas de catering para el mismo paciente. El índice único filtrado es la defensa; ningún test lanza dos transacciones a la vez |
 | **Broker y Consul reales** | Los flujos de integración no levantan RabbitMQ ni Consul (§21.6). La prueba de punta a punta del sistema es `pruebas/flujo-e2e.ps1` del repositorio del API Gateway |
-| **El relay del outbox contra un RabbitMQ real** | Se prueba la escritura del outbox (F10) y el inbox (F4), no la publicación con *publisher confirms*: el proyecto de integración no levanta un broker |
+| **El relay del outbox contra un RabbitMQ real** | Se prueban la escritura del outbox (F10), el ciclo del relay con un publicador falso (F11) y el inbox (F4), no la publicación con *publisher confirms*: el proyecto de integración no levanta un broker |
 
 ---
 
@@ -1990,7 +1992,8 @@ Cómo participa BC3 en el sistema integrado. Las reglas comunes que aplica son M
 
 | Pieza | Implementación en BC3 |
 |---|---|
-| Publicación (M4) | `OutboxIntegrationEventPublisher` agrega la fila a `outbox_messages` dentro de `UnitOfWork.CommitAsync`, antes de `SaveChangesAsync` (§14.4): el evento se guarda en la misma transacción que los agregados. `OutboxPublisherBackgroundService` la publica en RabbitMQ con *publisher confirms* (`RabbitMqPublicador`); el `message_id` es el `Id` de la fila |
+| Publicación (M4) | `OutboxIntegrationEventPublisher` agrega la fila a `outbox_messages` dentro de `UnitOfWork.CommitAsync`, antes de `SaveChangesAsync` (§14.4): el evento se guarda en la misma transacción que los agregados. `OutboxPublisherBackgroundService` ejecuta cada 3 s un ciclo de `ProcesadorOutbox`, que publica en RabbitMQ con *publisher confirms* (`RabbitMqPublicador`, detrás de `IPublicadorOutbox`); el `message_id` es el `Id` de la fila |
+| Relay del outbox (M4) | En una transacción toma hasta 20 filas pendientes (`procesado_en` y `fallido_en` nulos) en orden de `ocurrido_en` con `FOR UPDATE SKIP LOCKED`: con varias réplicas cada fila la publica un solo relay. Si el broker no responde (`AsegurarConexion`), corta el ciclo sin contar intentos. Si falla la publicación de una fila con el broker disponible, suma un intento, guarda `ultimo_error` y corta el lote para conservar el orden; al llegar a **10 intentos** marca `fallido_en`, lo registra como error y sigue con la siguiente fila |
 | Consumo (M2, M3) | `ConsumidorEventosIntegracion`: exchange topic durable `nurtricenter.events`, cola `ms-contratos.eventos` (`RabbitMq:Cola`), DLX `nurtricenter.events.dlx` y cola `ms-contratos.eventos.dlq`. Enlaza las routing keys de los manejadores registrados (`IManejadorEventoIntegracion`) |
 | Inbox (M5, M6) | `ProcesadorMensajeIntegracion` guarda la fila de `eventos_procesados` y el efecto en **una sola transacción** (§21.3). Además cada manejador es idempotente (§9.3) |
 | Autenticación (S2, S6, S8) | JWT validado de nuevo en el servicio con `Jwt:Secret`, `Jwt:Issuer` (`nurtricenter-gateway`) y `Jwt:Audience` (`nurtricenter-api`); el rol viaja en el claim `rol` y el paciente en `paciente_id`. `FallbackPolicy` autenticada: solo `/health` es anónimo; un token con más de un `rol` no tiene ninguno (403) |
@@ -2044,7 +2047,7 @@ BC3 orquesta; el contrato de los mensajes es el del catálogo de eventos §5.1.
 ### 21.5 Proceso programado y reloj (D7)
 
 - `TareasProgramadasBackgroundService` (Infrastructure) corre con un `PeriodicTimer`. En cada ciclo envía `AnularContratosSinRespuestaCommand`; una vez por día de La Paz (al arrancar y cuando cambia la fecha) envía `CompletarContratosVencidosCommand`. Cada comando corre en su propio scope y commit, y si falla se reintenta en el ciclo siguiente. Se desactiva con `Tareas:Habilitado=false` (los tests lo disparan a mano).
-- El «hoy» del negocio sale de `ZonaNegocio.Hoy(TimeProvider)` en `America/La_Paz` (UTC-4, sin horario de verano; si el sistema no trae la base IANA se usa el desplazamiento fijo). `TimeProvider.System` se registra en `Program.cs` y los tests lo reemplazan por un reloj fijo (`RelojFijo`). Ningún handler usa `DateTime.Now` ni `DateTime.UtcNow`; solo quedan marcas técnicas del outbox (`ocurrido_en`, `procesado_en`) y del broker.
+- El «hoy» del negocio sale de `ZonaNegocio.Hoy(TimeProvider)` en `America/La_Paz` (UTC-4, sin horario de verano; si el sistema no trae la base IANA se usa el desplazamiento fijo). `TimeProvider.System` se registra en `Program.cs` y los tests lo reemplazan por un reloj fijo (`RelojFijo`). Ningún handler usa `DateTime.Now` ni `DateTime.UtcNow`; solo queda la marca técnica `ocurrido_en` del outbox y las del broker.
 
 ### 21.6 Flujos de integración probados (`tests/Contratos.IntegrationTests`)
 
@@ -2059,5 +2062,6 @@ PostgreSQL real con Testcontainers y `WebApplicationFactory`, sin broker ni Cons
 | F8-Pertenencia | Facturas y controles con rol `paciente`: propio 200, ajeno, sin `paciente_id` u otro rol 403 `ACCESO_DENEGADO`, `admin` 200 |
 | F9-Respuestas | A5: crear, actualizar, desactivar, contratar, pagar, cancelar y pagar un control responden 200 con el recurso de su GET; `/health` anónimo con la base y el broker, 503 con el broker caído; un token con varios `rol` ⇒ 403; sin token, un path sin atributo ⇒ 401 (`FallbackPolicy`) |
 | F10-Outbox | Con el publicador real (`OutboxIntegrationEventPublisher`, no el de captura): contratar catering guarda el contrato y una sola fila `servicio.contratado` pendiente (`ProcesadoEn` nulo) con `contratoId`, `pacienteId` y `tipoServicio` del contrato; un 409 C3 no escribe ninguna fila |
+| F11-RelayOutbox | `ProcesadorOutbox` con un publicador falso: una fila que falla siempre se marca `fallido_en` al décimo intento y la siguiente se publica; con el broker caído no suma intentos; un fallo suma un intento, guarda `ultimo_error` y no publica las siguientes; dos ciclos concurrentes publican cada fila una sola vez |
 
 El 503 `SERVICIO_NO_DISPONIBLE` de una base detenida se prueba sobre el middleware (`MiddlewareDeErroresTests`), no con la base real detenida.

@@ -136,7 +136,9 @@ G2: un contrato de integración cambia en el orden catálogo → productor → c
 - M3: un fallo transitorio se reintenta una vez y después va a la DLQ; un payload que viola el contrato
   (ilegible o sin un id obligatorio) va directo a la DLQ.
 - M4: el **Outbox** se escribe en la misma transacción que el agregado; un relay publica con publisher
-  confirms y `message_id` es el Id de la fila de outbox.
+  confirms y `message_id` es el Id de la fila de outbox. El relay toma las filas con bloqueo de fila que salta
+  las bloqueadas (cada fila la publica una sola réplica) y aparta una fila (`fallido_en`) tras 10 intentos
+  fallidos con el broker disponible; una caída del broker no cuenta intentos.
 - M5: el **Inbox** (`message_id` + consumidor) se guarda en la misma transacción que el efecto. M6: los
   manejadores además son idempotentes.
 - M7: Ids UUID en texto, fechas `YYYY-MM-DD`; cada evento conserva el estilo de su productor (.NET camelCase,
