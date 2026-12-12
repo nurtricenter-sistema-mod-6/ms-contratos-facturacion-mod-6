@@ -141,7 +141,7 @@ G2: un contrato de integración cambia en el orden catálogo → productor → c
   fallidos con el broker disponible; una caída del broker no cuenta intentos.
 - M5: el **Inbox** (`message_id` + consumidor) se guarda en la misma transacción que el efecto. M6: los
   manejadores además son idempotentes.
-- M7: Ids UUID en texto, fechas `YYYY-MM-DD`; cada evento conserva el estilo de su productor (.NET camelCase,
+- M7: Ids UUID en texto, fechas de negocio `YYYY-MM-DD` (los instantes de auditoría, timestamp ISO 8601); cada evento conserva el estilo de su productor (.NET camelCase,
   Python snake_case) y los consumidores toleran los dos. `monto` de `factura.emitida` viaja como número.
 - M8: todo evento publicado tiene un consumidor con efecto o está marcado como informativo en el catálogo.
 
