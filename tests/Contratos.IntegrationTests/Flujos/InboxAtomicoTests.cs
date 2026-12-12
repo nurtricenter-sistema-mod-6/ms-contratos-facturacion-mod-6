@@ -1,9 +1,11 @@
+using Contratos.Application.Errors;
 using Contratos.Application.Integracion.Manejadores;
 using Contratos.Application.Ports;
 using Contratos.Domain.Shared;
 using Contratos.Infrastructure.Messaging;
 using Contratos.Infrastructure.Persistence;
 using Contratos.IntegrationTests.Setup;
+using Joseco.DDD.Core.Results;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,6 +29,45 @@ public sealed class InboxAtomicoTests(ContratosWebApplicationFactory factory) : 
             await real.ManejarAsync(payloadJson, ct);
             throw new InvalidOperationException("Caída simulada después del efecto.");
         }
+    }
+
+    private sealed class ManejadorQueLanza(Func<Exception> fallo) : IManejadorEventoIntegracion
+    {
+        public string RoutingKey => "paciente.registrado";
+
+        public Task ManejarAsync(string payloadJson, CancellationToken ct) => throw fallo();
+    }
+
+    private Task<ResultadoProcesamiento> ProcesarConFalloAsync(Func<Exception> fallo, bool redelivered)
+    {
+        var conFallo = factory.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IManejadorEventoIntegracion>();
+            services.AddScoped<IManejadorEventoIntegracion>(_ => new ManejadorQueLanza(fallo));
+        }));
+        return conFallo.Services.GetRequiredService<ProcesadorMensajeIntegracion>()
+            .ProcesarAsync("paciente.registrado", Guid.NewGuid().ToString(),
+                Escenario.PacienteRegistradoJson(Guid.NewGuid()), redelivered, CancellationToken.None);
+    }
+
+    // M3: a rejected business rule is deterministic; retrying it would fail the same way.
+    [Fact]
+    public async Task DomainExceptionEnLaPrimeraEntrega_VaDirectoALaDlq()
+    {
+        var resultado = await ProcesarConFalloAsync(
+            () => new DomainException(CatalogoErrors.CatalogoMalConfigurado()), redelivered: false);
+
+        Assert.Equal(ResultadoProcesamiento.AlDeadLetter, resultado);
+    }
+
+    // M3: a concurrency race is transient (saga vs. TIMEOUT job): retried once.
+    [Fact]
+    public async Task ConflictoDeConcurrenciaEnLaPrimeraEntrega_SeReintenta()
+    {
+        var resultado = await ProcesarConFalloAsync(
+            () => new DbUpdateConcurrencyException("Carrera simulada."), redelivered: false);
+
+        Assert.Equal(ResultadoProcesamiento.Reintentar, resultado);
     }
 
     [Fact]

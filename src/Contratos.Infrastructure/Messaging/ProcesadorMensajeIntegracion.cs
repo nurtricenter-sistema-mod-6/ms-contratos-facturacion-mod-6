@@ -2,6 +2,7 @@ using System.Text.Json;
 using Contratos.Application.Ports;
 using Contratos.Infrastructure.Inbox;
 using Contratos.Infrastructure.Persistence;
+using Joseco.DDD.Core.Results;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -68,7 +69,9 @@ public sealed class ProcesadorMensajeIntegracion(
 
             return ResultadoProcesamiento.Confirmado;
         }
-        catch (Exception ex) when (ex is JsonException or ArgumentException or FormatException)
+        // M3: un payload que viola el contrato, o que rechaza una regla de negocio
+        // (DomainException), va directo a la DLQ: reintentarlo fallaría igual.
+        catch (Exception ex) when (ex is JsonException or ArgumentException or FormatException or DomainException)
         {
             logger.LogError(ex, "[RabbitMQ] Mensaje {MessageId} ({RoutingKey}) no cumple el contrato; va a la DLQ.", messageId, routingKey);
             return ResultadoProcesamiento.AlDeadLetter;
