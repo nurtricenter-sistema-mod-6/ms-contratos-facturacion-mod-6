@@ -13,7 +13,7 @@ public sealed class PlanNutricionalCreadoManejador(ISender sender) : IManejadorE
 
     public Task ManejarAsync(string payloadJson, CancellationToken ct)
     {
-        var evento = JsonEntrante.Leer<PlanNutricionalCreadoIntegrationEvent>(payloadJson, JsonEntrante.SnakeCase);
+        var evento = JsonEntrante.Leer<PlanNutricionalCreadoIntegrationEvent>(payloadJson);
         // M3: un id ausente o vacío incumple el contrato y va directo a la DLQ.
         var pacienteId = JsonEntrante.Requerido(evento.PacienteId, "paciente_id");
         var planId = JsonEntrante.Requerido(evento.PlanId, "plan_id");

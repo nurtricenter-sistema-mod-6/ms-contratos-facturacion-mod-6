@@ -14,8 +14,8 @@ internal static class JsonTestOptions
         Converters = { new JsonStringEnumConverter() },
     };
 
-    // Python producers publish snake_case (M7). Mirrors JsonEntrante.SnakeCase, which is internal
-    // to Contratos.Application, so the inbound contract is read exactly as the consumer reads it.
+    // Python producers publish snake_case (M7). Reads the inbound contract in its original style;
+    // JsonEntrante (internal) accepts both styles, covered by Integracion/EstiloDeNombresM7Tests.
     public static readonly JsonSerializerOptions SnakeCase = new(JsonSerializerDefaults.Web)
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,

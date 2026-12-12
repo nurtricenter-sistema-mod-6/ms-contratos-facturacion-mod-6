@@ -13,7 +13,7 @@ public sealed class CalendarioRechazadoManejador(ISender sender) : IManejadorEve
 
     public Task ManejarAsync(string payloadJson, CancellationToken ct)
     {
-        var evento = JsonEntrante.Leer<CalendarioRechazadoIntegrationEvent>(payloadJson, JsonEntrante.SnakeCase);
+        var evento = JsonEntrante.Leer<CalendarioRechazadoIntegrationEvent>(payloadJson);
         var contratoId = JsonEntrante.Requerido(evento.ContratoId, "contrato_id");
 
         // El motivo de BC4 se conserva tal cual dentro de la descripción; el

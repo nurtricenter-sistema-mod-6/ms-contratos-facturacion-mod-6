@@ -16,7 +16,7 @@ public sealed class CalendarioCreadoManejador(ISender sender) : IManejadorEvento
 
     public Task ManejarAsync(string payloadJson, CancellationToken ct)
     {
-        var evento = JsonEntrante.Leer<CalendarioCreadoIntegrationEvent>(payloadJson, JsonEntrante.SnakeCase);
+        var evento = JsonEntrante.Leer<CalendarioCreadoIntegrationEvent>(payloadJson);
         if (evento.ContratoId is null)
             return Task.CompletedTask;
 
