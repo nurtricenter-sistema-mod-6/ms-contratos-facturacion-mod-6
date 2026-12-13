@@ -17,6 +17,9 @@ namespace Contratos.IntegrationTests.Setup;
 // programado: los tests disparan el ciclo del job a mano con el reloj fijo.
 public sealed class ContratosWebApplicationFactory : WebApplicationFactory<Program>, IAsyncLifetime
 {
+    /// <summary>Secreto que solo existe en los tests (S6): appsettings.json no trae ninguno y la fábrica lo inyecta.</summary>
+    public const string SecretoJwt = "secreto-de-pruebas-de-integracion-de-al-menos-32-bytes";
+
     private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:16").Build();
 
     // D7: reloj fijo y modificable, compartido por la app y los tests.
@@ -27,6 +30,7 @@ public sealed class ContratosWebApplicationFactory : WebApplicationFactory<Progr
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseSetting("Jwt:Secret", SecretoJwt);
         builder.UseSetting("RabbitMq:Habilitado", "false");
         builder.UseSetting("Tareas:Habilitado", "false");
         builder.UseSetting("ServiceDiscovery:ServiceId", "");
@@ -52,12 +56,12 @@ public sealed class ContratosWebApplicationFactory : WebApplicationFactory<Progr
             new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", Token("admin"));
     }
 
-    // JWT firmado igual que los del API Gateway (sección Jwt de appsettings.json).
+    // JWT firmado igual que los del API Gateway (el secreto lo inyecta esta fábrica como Jwt:Secret).
     // pacienteId agrega el claim paciente_id que emite el Gateway para el rol paciente (S4).
     public static string Token(string rol, Guid? pacienteId = null)
     {
         var credenciales = new SigningCredentials(
-            new SymmetricSecurityKey(Encoding.UTF8.GetBytes("nurtricenter-secreto-compartido-2026")),
+            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(SecretoJwt)),
             SecurityAlgorithms.HmacSha256);
 
         List<Claim> claims = [new Claim(JwtRegisteredClaimNames.Sub, "tests"), new Claim("rol", rol)];

@@ -188,7 +188,7 @@ public sealed class RespuestasTests(ContratosWebApplicationFactory factory) : IC
     private static string TokenConRoles(params string[] roles)
     {
         var credenciales = new SigningCredentials(
-            new SymmetricSecurityKey(Encoding.UTF8.GetBytes("nurtricenter-secreto-compartido-2026")),
+            new SymmetricSecurityKey(Encoding.UTF8.GetBytes(ContratosWebApplicationFactory.SecretoJwt)),
             SecurityAlgorithms.HmacSha256);
         var claims = roles.Select(r => new Claim("rol", r)).Prepend(new Claim(JwtRegisteredClaimNames.Sub, "tests"));
         var token = new JwtSecurityToken("nurtricenter-gateway", "nurtricenter-api", claims,

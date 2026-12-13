@@ -1879,8 +1879,8 @@ Las claves se leen de `appsettings.json` / `appsettings.Development.json` y se s
 |---|---|---|
 | `ConnectionStrings:ContratosDatabase` | `Host=localhost;Port=5432;Database=contratos_db;Username=postgres;Password=postgres` (solo `appsettings.Development.json`) | Base del servicio. Sin esta clave el servicio no arranca fuera de `Development` |
 | `Database:MigrarAlArrancar` | `false` (en `Development` siempre se migra) | Aplica las migraciones al arrancar (§14) |
-| `Jwt:Secret`, `Jwt:Issuer`, `Jwt:Audience` | `nurtricenter-secreto-compartido-2026`, `nurtricenter-gateway`, `nurtricenter-api` | S6: los mismos valores en todos los servicios. Sin `Jwt:Secret` el servicio no arranca |
-| `RabbitMq:HostName`, `Port`, `UserName`, `Password`, `Exchange`, `Cola` | `localhost`, `5672`, `guest`, `guest`, `nurtricenter.events`, `ms-contratos.eventos` | Broker (§21.1) |
+| `Jwt:Secret`, `Jwt:Issuer`, `Jwt:Audience` | Secreto: ninguno en `appsettings.json` (uno de desarrollo en `appsettings.Development.json`); `nurtricenter-gateway`, `nurtricenter-api` | S6: los mismos valores en todos los servicios; en el contenedor salen de `JWT_SECRET` (obligatorio, R-8), `JWT_ISSUER` y `JWT_AUDIENCE`. Sin `Jwt:Secret` el servicio no arranca (`SecretoJwtTests`) |
+| `RabbitMq:HostName`, `Port`, `UserName`, `Password`, `Exchange`, `Cola` | `localhost`, `5672`, `guest`, `guest` (solo un broker local de desarrollo; el compose exige `RABBITMQ_USER`/`RABBITMQ_PASSWORD` del `.env`), `nurtricenter.events`, `ms-contratos.eventos` | Broker (§21.1) |
 | `ServiceDiscovery:ServiceDiscoveryAddress`, `Host`, `Port`, `ServiceId` | `http://localhost:8500`, `localhost`, `5030`, `ms-contratos` | Registro en Consul (H1) |
 | `ServiceDiscovery:ReRegistroSegundos` | `10` | Cada cuánto `ServiceRegistration` comprueba su registro y lo rehace si Consul lo perdió (R-1, `MantenedorDeRegistro`) |
 | `Facturacion:PorcentajeImpuesto` | `13` | Tasa de RN-25 (C11) |

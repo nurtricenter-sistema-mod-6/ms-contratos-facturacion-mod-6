@@ -149,7 +149,7 @@ G2: un contrato de integración cambia en el orden catálogo → productor → c
 - S1: el gateway es la única entrada pública. S2: cada servicio valida el JWT por su cuenta, con la
   autenticación activada por defecto. S3: cada endpoint declara sus roles (la misma matriz de roles que aplica el gateway).
 - S4: con rol `paciente`, el recurso debe ser del paciente del claim `paciente_id` (lo emite el gateway; sin él, 403).
-- S6: `JWT_SECRET`, `JWT_ISSUER` y `JWT_AUDIENCE` son las mismas variables en todo el sistema.
+- S6: `JWT_SECRET`, `JWT_ISSUER` y `JWT_AUDIENCE` son las mismas variables en todo el sistema, sin valores por defecto: salen del `.env` (no versionado; `.env.example` con marcadores) junto con las credenciales de RabbitMQ y de la base, y el servicio o el compose no arrancan si falta uno (R-8). Solo `appsettings.Development.json` y los tests (`ContratosWebApplicationFactory.SecretoJwt`) llevan un secreto.
 - S8: `FallbackPolicy` autenticada; solo `/health` es anónimo. Un token con más de un `rol` no tiene ninguno (403).
 
 **Descubrimiento y salud (H).** H1: registro en Consul con el nombre que usa el gateway (cada instancia lo comprueba periódicamente y lo rehace si Consul lo perdió, R-1). H2: `/health`

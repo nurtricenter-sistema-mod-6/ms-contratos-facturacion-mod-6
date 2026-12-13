@@ -387,22 +387,69 @@ Todos se escriben en `outbox_messages` en la misma transacción que el agregado 
 
 Los contratos campo a campo son los del catálogo de eventos del sistema (§5); su implementación está en `docs/DESIGN.md` §9 y §21.
 
-## 8. Puesta en marcha
+## 8. Cómo levantarlo
+
+Guía autosuficiente: sirve igual en el monorepo y con este servicio como repositorio propio (Módulo 6).
+
+**Requisitos.** Docker con Compose v2; para desarrollar, .NET 10 SDK. La infraestructura común (Consul,
+RabbitMQ, el API Gateway y la red externa `nurtricenter_net`) la levanta el repositorio `ms-api-gateway`
+(`docker compose up -d --build` allí, o el sistema completo con `scripts/levantar.ps1`).
+
+**1. Secretos (`.env`, S6).** Nada se versiona ni tiene valor por defecto: sin `.env` el compose no arranca.
+En el monorepo, `pwsh -File ms-api-gateway/scripts/generar-env.ps1` lo escribe. A mano:
 
 ```bash
-docker compose up -d          # contratos_db (host 5435) y contratos_api (5030); necesita la red nurtricenter_net
-dotnet build
-dotnet test
-dotnet run --project src/Contratos.WebApi     # http://localhost:5030/swagger
+cp .env.example .env
 ```
 
+| Variable | Origen |
+|---|---|
+| `JWT_SECRET`, `JWT_ISSUER`, `JWT_AUDIENCE` | Copiar del `.env` de `ms-api-gateway`: deben ser idénticas en todo el sistema |
+| `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | Copiar del `.env` de `ms-api-gateway` (el usuario lo crea RabbitMQ al iniciar su volumen) |
+| `CONTRATOS_DB_PASSWORD` | Propia: letras y dígitos, por ejemplo `openssl rand -base64 24 \| tr -dc A-Za-z0-9` |
+
+La base fija su contraseña al crear el volumen: si se cambia `CONTRATOS_DB_PASSWORD`, hay que recrear el volumen
+(`docker compose down -v`, borra los datos).
+
+**2. Docker.**
+
+```bash
+docker compose up -d --build   # contratos_db (PostgreSQL 16, host 5435) y la API en el host 5030
+```
+
+El servicio se registra en Consul como `ms-contratos` y se usa por el gateway: `http://localhost:5000/contratos/...`
+con un token de `POST /auth/login` (claves demo `CLAVE_<ROL>` del `.env` del gateway). El puerto 5030 queda solo
+para depurar; también exige token (S2).
+
+**3. En el equipo (desarrollo).**
+
+```bash
+docker compose up -d contratos_db
+export ConnectionStrings__ContratosDatabase="Host=localhost;Port=5435;Database=contratos_db;Username=postgres;Password=<CONTRATOS_DB_PASSWORD>"   # PowerShell: $env:ConnectionStrings__ContratosDatabase = "..."
+dotnet run --project src/Contratos.WebApi   # Development: appsettings.Development.json trae un Jwt:Secret de desarrollo
+```
+
+El secreto de `appsettings.Development.json` coincide con el del gateway en Development; los tokens del gateway en
+Docker se firman con el `JWT_SECRET` del `.env` (para probarlos en el host: `export Jwt__Secret=<JWT_SECRET>`).
+
+**4. Tests.** No necesitan `.env`: inyectan su propio secreto de prueba.
+
+```bash
+dotnet test --filter Capa=Unit           # sin Docker
+dotnet test --filter Capa=Integracion    # PostgreSQL real con Testcontainers: necesita Docker
+dotnet test                              # todo
+```
+
+**5. CI/CD.** El pipeline corre los tests sin secretos y, para desplegar, inyecta como secretos del repositorio
+`JWT_SECRET`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` y `CONTRATOS_DB_PASSWORD` (los mismos nombres del `.env`); `JWT_ISSUER` y
+`JWT_AUDIENCE` pueden ser variables comunes.
 `dotnet test` corre `tests/Contratos.Domain.Tests` (un test por cada
 invariante de dominio, incluido el rechazo de `"EUR"` en `Money`) y
 `tests/Contratos.Application.Tests` (orquestación, idempotencia y contratos
 de eventos) y `tests/Contratos.IntegrationTests` (flujos F4–F7 contra
 PostgreSQL real con Testcontainers: inbox atómico, saga de catering, errores
-y auditoría; requiere Docker, `dotnet test --filter Capa=Integracion`). Las migraciones se aplican automáticamente al arrancar en
-`Development`.
+y auditoría; requiere Docker, `dotnet test --filter Capa=Integracion`). Las migraciones se aplican al arrancar en
+`Development` y, en Docker, con `Database:MigrarAlArrancar`.
 
 ### Demo
 
