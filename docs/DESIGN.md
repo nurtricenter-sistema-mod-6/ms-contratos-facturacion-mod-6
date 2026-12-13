@@ -150,9 +150,9 @@ Qué consume cada vecino lo fija la columna «con efecto» del catálogo de even
 
 | Evento | Destino (con efecto) | Efecto en el destino |
 |---|---|---|
-| `servicio.contratado` | BC4 (CATERING), BC2 (ASESORAMIENTO), BC5. BC1 solo lo registra | `ASESORAMIENTO` habilita la creación del plan en BC2; `CATERING` crea el calendario de entregas en BC4, que valida por su cuenta RN-19 y RN-24 |
-| `contrato.cancelado` | BC4, BC2, BC6. BC1 solo lo registra | Cancela calendario, asesoramiento habilitado y entregas |
-| `contrato.completado` | BC4. BC1 solo lo registra | Cierra el calendario del catering vencido |
+| `servicio.contratado` | BC4 (CATERING), BC2 (ASESORAMIENTO), BC5 | `ASESORAMIENTO` habilita la creación del plan en BC2; `CATERING` crea el calendario de entregas en BC4, que valida por su cuenta RN-19 y RN-24 |
+| `contrato.cancelado` | BC4, BC2, BC6 | Cancela calendario, asesoramiento habilitado y entregas |
+| `contrato.completado` | BC4 | Cierra el calendario del catering vencido |
 | `contrato.anulado` | BC4, BC5 | Descarta el calendario o la producción de un catering anulado |
 | `factura.emitida`, `contrato.confirmado` | Nadie (informativos, M8) | Constancia para contabilidad externa y la futura app del paciente |
 
