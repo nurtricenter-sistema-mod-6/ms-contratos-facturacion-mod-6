@@ -54,7 +54,7 @@ public sealed class TareasProgramadasBackgroundService(
         // (contrato.anulado por TIMEOUT, contrato.completado) lo llevan en el outbox.
         var correlationId = ContextoDeCorrelacion.Nuevo();
         using var contexto = ContextoDeCorrelacion.Establecer(correlationId);
-        using var scopeDeLog = logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = correlationId });
+        using var scopeDeLog = logger.BeginScope("CorrelationId:{CorrelationId}", correlationId);
 
         await IntentarAsync("anular contratos sin respuesta", async sender =>
         {

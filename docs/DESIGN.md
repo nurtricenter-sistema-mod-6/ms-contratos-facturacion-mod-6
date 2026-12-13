@@ -1885,6 +1885,7 @@ Las claves se leen de `appsettings.json` / `appsettings.Development.json` y se s
 | `Facturacion:PorcentajeImpuesto` | `13` | Tasa de RN-25 (C11) |
 | `Saga:TimeoutMinutos` | `10` | TIMEOUT de la saga de catering |
 | `Tareas:Habilitado`, `Tareas:IntervaloSegundos` | `true`, `60` | Proceso programado (§21.5) |
+| `Logging:Console:FormatterName` | `simple` | Sin él, .NET no aplica `FormatterOptions` y los scopes no se imprimen |
 | `Logging:Console:FormatterOptions:IncludeScopes` | `true` | H3: cada línea de log de una petición, un mensaje o una ejecución del job lleva su `CorrelationId` (§21.7) |
 
 ### 17.3 Ejecución
@@ -2081,4 +2082,4 @@ El 503 `SERVICIO_NO_DISPONIBLE` de una base detenida se prueba sobre el middlewa
 | Relay | `ProcesadorOutbox` pasa `fila.CorrelationId ?? fila.Id` a `IPublicadorOutbox.PublishRawAsync`; `RabbitMqPublicador` lo pone en `properties.CorrelationId` y el log `[Outbox] Publicado` lo incluye |
 | Consumo | `ConsumidorEventosIntegracion` pasa `BasicProperties.CorrelationId` a `ProcesadorMensajeIntegracion.ProcesarAsync`, que usa ese valor si es válido o el `message_id` efectivo, y lo establece (contexto + scope de log) alrededor de inbox, manejador y outbox: en la saga, `contrato.confirmado`, `factura.emitida` y `contrato.anulado` heredan el id de `calendario.*`. El contexto se abre en el procesador y no en el consumidor para poder probarlo sin broker (F12) |
 | Job | `TareasProgramadasBackgroundService.EjecutarCicloAsync` abre un id nuevo por ejecución: el `contrato.anulado` por TIMEOUT y el `contrato.completado` del cierre diario lo llevan |
-| Logs | `Logging:Console:FormatterOptions:IncludeScopes = true`: las líneas de la petición, del mensaje y del ciclo del job llevan `CorrelationId` |
+| Logs | `Logging:Console:FormatterName = simple` y `Logging:Console:FormatterOptions:IncludeScopes = true`: las líneas de la petición, del mensaje y del ciclo del job llevan `CorrelationId` |

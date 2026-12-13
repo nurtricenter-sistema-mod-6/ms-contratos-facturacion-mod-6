@@ -18,7 +18,7 @@ public sealed class CorrelacionMiddleware(RequestDelegate next, ILogger<Correlac
         });
 
         using var contexto = ContextoDeCorrelacion.Establecer(id);
-        using var scopeDeLog = logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = id });
+        using var scopeDeLog = logger.BeginScope("CorrelationId:{CorrelationId}", id);
         await next(context);
     }
 }
