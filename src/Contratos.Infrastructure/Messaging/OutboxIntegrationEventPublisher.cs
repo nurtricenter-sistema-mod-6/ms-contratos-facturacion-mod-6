@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Contratos.Application.IntegrationEvents.Salientes;
 using Contratos.Application.Ports;
+using Contratos.Infrastructure.Correlacion;
 using Contratos.Infrastructure.Outbox;
 using Contratos.Infrastructure.Persistence;
 
@@ -38,6 +39,8 @@ public sealed class OutboxIntegrationEventPublisher(ContratosDbContext dbContext
             Payload = JsonSerializer.Serialize(evento, JsonEventos.Opciones),
             OcurridoEn = DateTime.UtcNow,
             ProcesadoEn = null,
+            // H3: el id de la petición, del mensaje consumido o de la ejecución del job.
+            CorrelationId = ContextoDeCorrelacion.Actual ?? ContextoDeCorrelacion.Nuevo(),
         });
 
         return Task.CompletedTask;

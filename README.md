@@ -374,7 +374,7 @@ idempotencia por `message_id`.
 | `factura.emitida` | BC3 → consumidor externo (informativo) | En el mismo commit que emite la factura: contratación, confirmación de un catering y control adicional |
 | `contrato.cancelado`, `contrato.completado`, `contrato.confirmado`, `contrato.anulado` | BC3 → BC4 y otros | Al cancelar, al cierre diario por vencimiento y en la saga de catering |
 
-Todos se escriben en `outbox_messages` en la misma transacción que el agregado y un relay los publica en RabbitMQ (exchange `nurtricenter.events`).
+Todos se escriben en `outbox_messages` en la misma transacción que el agregado y un relay los publica en RabbitMQ (exchange `nurtricenter.events`). Cada fila guarda el `correlation_id` de la operación que la escribió (cabecera `X-Correlation-Id` de la petición, `correlation_id` del mensaje consumido o un id nuevo por ejecución del job) y el relay lo publica como propiedad AMQP `correlation_id` (H3, `docs/DESIGN.md` §21.7). Toda respuesta HTTP devuelve `X-Correlation-Id`.
 
 ### Consume
 

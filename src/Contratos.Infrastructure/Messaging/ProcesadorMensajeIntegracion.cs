@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Contratos.Application.Ports;
+using Contratos.Infrastructure.Correlacion;
 using Contratos.Infrastructure.Inbox;
 using Contratos.Infrastructure.Persistence;
 using Joseco.DDD.Core.Results;
@@ -29,8 +30,14 @@ public sealed class ProcesadorMensajeIntegracion(
     ILogger<ProcesadorMensajeIntegracion> logger)
 {
     public async Task<ResultadoProcesamiento> ProcesarAsync(
-        string routingKey, string messageId, string json, bool redelivered, CancellationToken ct)
+        string routingKey, string messageId, string json, bool redelivered, CancellationToken ct, string? correlationId = null)
     {
+        // H3 (4): el correlation_id del mensaje (si falta o es inválido, su message_id) es el
+        // contexto del inbox, del efecto y de los eventos que el manejador escribe en el outbox.
+        var id = ContextoDeCorrelacion.EsValido(correlationId) ? correlationId! : messageId;
+        using var contexto = ContextoDeCorrelacion.Establecer(id);
+        using var scopeDeLog = logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = id });
+
         try
         {
             using var scope = scopeFactory.CreateScope();

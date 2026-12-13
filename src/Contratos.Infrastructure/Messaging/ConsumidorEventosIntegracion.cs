@@ -132,8 +132,10 @@ public sealed class ConsumidorEventosIntegracion : BackgroundService
             ? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(ea.RoutingKey + json)))
             : ea.BasicProperties.MessageId;
 
-        // M5: inbox y efecto en una sola transacción (ProcesadorMensajeIntegracion).
-        var resultado = await _procesador.ProcesarAsync(ea.RoutingKey, messageId, json, ea.Redelivered, stoppingToken);
+        // M5: inbox y efecto en una sola transacción (ProcesadorMensajeIntegracion). H3: el
+        // procesador establece el correlation_id del mensaje (o el messageId) como contexto.
+        var resultado = await _procesador.ProcesarAsync(
+            ea.RoutingKey, messageId, json, ea.Redelivered, stoppingToken, ea.BasicProperties?.CorrelationId);
 
         switch (resultado)
         {

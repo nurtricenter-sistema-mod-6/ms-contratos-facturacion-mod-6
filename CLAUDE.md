@@ -155,6 +155,13 @@ G2: un contrato de integración cambia en el orden catálogo → productor → c
 **Descubrimiento y salud (H).** H1: registro en Consul con el nombre que usa el gateway. H2: `/health`
 comprueba la base y el broker y responde 200 o 503 con el formato único
 `{"estado":"DISPONIBLE"|"NO_DISPONIBLE","componentes":[{"nombre":"baseDeDatos",...},{"nombre":"broker",...}]}`.
+H3 (**DEBERÍA**): `X-Correlation-Id` de punta a punta. Se acepta si cumple `^[A-Za-z0-9._-]{1,64}$`; si falta o
+no cumple se genera uno (nunca se rechaza) y toda respuesta lo devuelve, también los errores. Cada fila de outbox
+guarda `correlation_id` (el del contexto; sin contexto, uno nuevo) y el relay lo publica como propiedad AMQP
+`correlation_id` (una fila anterior sin valor sale con su `message_id`). El consumidor toma el `correlation_id` del
+mensaje (si falta, su `message_id`) como contexto del manejador, así los eventos que emite lo heredan; un job que
+escribe en el outbox abre un id nuevo por ejecución, y los logs de la petición y del mensaje lo incluyen
+(`docs/DESIGN.md` §21.7).
 
 **Clean Code y tests (K).**
 - K1: lenguaje ubicuo del caso (Paciente, Contrato, Factura, Plan...). K2: ninguna constante de negocio fija en

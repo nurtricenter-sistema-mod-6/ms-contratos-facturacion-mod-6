@@ -1,6 +1,7 @@
 using Contratos.Application.Configuration;
 using Contratos.Application.Contratos.CompletarContratosVencidos;
 using Contratos.Application.Saga.AnularContratosSinRespuesta;
+using Contratos.Infrastructure.Correlacion;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -49,6 +50,12 @@ public sealed class TareasProgramadasBackgroundService(
 
     public async Task EjecutarCicloAsync(CancellationToken ct)
     {
+        // H3 (5): cada ejecución abre su propio id de correlación; los eventos que escribe
+        // (contrato.anulado por TIMEOUT, contrato.completado) lo llevan en el outbox.
+        var correlationId = ContextoDeCorrelacion.Nuevo();
+        using var contexto = ContextoDeCorrelacion.Establecer(correlationId);
+        using var scopeDeLog = logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = correlationId });
+
         await IntentarAsync("anular contratos sin respuesta", async sender =>
         {
             var anulados = await sender.Send(new AnularContratosSinRespuestaCommand(), ct);

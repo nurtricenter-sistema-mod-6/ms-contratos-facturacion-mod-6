@@ -161,6 +161,10 @@ builder.Services.RegisterServiceToServiceDiscovery(builder.Configuration);
 
 var app = builder.Build();
 
+// H3: el primero del pipeline (antes de Swagger y del middleware de errores), así el id de
+// correlación cubre también las respuestas de error y los logs de toda la petición.
+app.UseMiddleware<CorrelacionMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
@@ -176,8 +180,7 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue("Database:Migr
     scope.ServiceProvider.GetRequiredService<ContratosDbContext>().Database.Migrate();
 }
 
-// Primero del pipeline: traduce cualquier fallo de abajo a {codigo, mensaje}
-// una sola vez (DESIGN.md §13, D2).
+// Traduce cualquier fallo de abajo a {codigo, mensaje} una sola vez (DESIGN.md §13, D2).
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // D2.1: los errores del framework sin cuerpo (path inexistente, método no

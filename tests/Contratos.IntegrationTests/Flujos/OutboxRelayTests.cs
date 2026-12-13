@@ -85,8 +85,32 @@ public sealed class OutboxRelayTests : IClassFixture<ContratosWebApplicationFact
         Assert.Equal(new[] { primera, siguiente }.Order(), publicador.Publicados.Order());
     }
 
+    // H3: el relay publica la propiedad AMQP correlation_id de la fila.
+    [Fact]
+    public async Task FilaConCorrelationId_SePublicaConEseId()
+    {
+        var (primera, _) = await SembrarDosFilasAsync(correlationIdPrimera: "relay-corr-1");
+        var publicador = new PublicadorFalso();
+
+        await EjecutarCicloAsync(publicador);
+
+        Assert.Equal("relay-corr-1", publicador.CorrelationIds[primera]);
+    }
+
+    // H3: una fila anterior a la columna (correlation_id null) sale con su message_id.
+    [Fact]
+    public async Task FilaSinCorrelationId_SePublicaConElIdDeLaFila()
+    {
+        var (primera, _) = await SembrarDosFilasAsync();
+        var publicador = new PublicadorFalso();
+
+        await EjecutarCicloAsync(publicador);
+
+        Assert.Equal(primera.ToString(), publicador.CorrelationIds[primera]);
+    }
+
     // Deja sin pendientes la base compartida por la clase y siembra dos filas en orden.
-    private async Task<(Guid Primera, Guid Siguiente)> SembrarDosFilasAsync()
+    private async Task<(Guid Primera, Guid Siguiente)> SembrarDosFilasAsync(string? correlationIdPrimera = null)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ContratosDbContext>();
@@ -97,14 +121,15 @@ public sealed class OutboxRelayTests : IClassFixture<ContratosWebApplicationFact
         var primera = Guid.NewGuid();
         var siguiente = Guid.NewGuid();
         db.OutboxMessages.AddRange(
-            Fila(primera, Base.AddMinutes(1)),
+            Fila(primera, Base.AddMinutes(1), correlationIdPrimera),
             Fila(siguiente, Base.AddMinutes(2)));
         await db.SaveChangesAsync();
         return (primera, siguiente);
     }
 
-    private static OutboxMessage Fila(Guid id, DateTime ocurridoEn) => new()
+    private static OutboxMessage Fila(Guid id, DateTime ocurridoEn, string? correlationId = null) => new()
     {
+        CorrelationId = correlationId,
         Id = id,
         Tipo = "PruebaRelay",
         RoutingKey = "prueba.relay",
@@ -133,6 +158,7 @@ public sealed class OutboxRelayTests : IClassFixture<ContratosWebApplicationFact
     private sealed class PublicadorFalso : IPublicadorOutbox
     {
         private readonly List<Guid> _publicados = [];
+        private readonly Dictionary<Guid, string> _correlationIds = [];
         private int _publicacionesIniciadas;
 
         public bool BrokerCaido { get; init; }
@@ -145,13 +171,18 @@ public sealed class OutboxRelayTests : IClassFixture<ContratosWebApplicationFact
             get { lock (_publicados) return _publicados.ToList(); }
         }
 
+        public IReadOnlyDictionary<Guid, string> CorrelationIds
+        {
+            get { lock (_publicados) return new Dictionary<Guid, string>(_correlationIds); }
+        }
+
         public void AsegurarConexion()
         {
             if (BrokerCaido)
                 throw new InvalidOperationException("broker caído simulado");
         }
 
-        public async Task PublishRawAsync(string routingKey, string jsonPayload, string messageId, CancellationToken cancellationToken = default)
+        public async Task PublishRawAsync(string routingKey, string jsonPayload, string messageId, string correlationId, CancellationToken cancellationToken = default)
         {
             AsegurarConexion();
             var id = Guid.Parse(messageId);
@@ -167,7 +198,10 @@ public sealed class OutboxRelayTests : IClassFixture<ContratosWebApplicationFact
             }
 
             lock (_publicados)
+            {
                 _publicados.Add(id);
+                _correlationIds[id] = correlationId;
+            }
         }
     }
 }

@@ -1619,6 +1619,7 @@ No es un agregado: no tiene `IRepository<T>`, no emite eventos y se persiste con
 | | `ocurrido_en`, `procesado_en` | `timestamp` / `timestamp` nulable | `procesado_en` lo fija el relay al confirmar la publicación |
 | | `intentos`, `ultimo_error` | `integer` (`DEFAULT 0`) / `varchar(500)` nulable | Fallos de publicación con el broker disponible y el último mensaje de error |
 | | `fallido_en` | `timestamp` nulable | El relay la fija al llegar a 10 intentos: la fila se aparta y deja de bloquear la cola. Índice sobre `(procesado_en, fallido_en, ocurrido_en)` |
+| | `correlation_id` | `varchar(64)` nulable | H3: id de correlación de la operación que escribió la fila (petición, mensaje consumido o ejecución del job; sin contexto, uno nuevo). El relay lo publica como propiedad AMQP `correlation_id`. Nulo solo en filas anteriores a la migración `AgregarCorrelationIdAlOutbox`, que salen con su `message_id` |
 | `eventos_procesados` | `message_id` | `varchar(100)` (PK) | Inbox: un `message_id` ya procesado no se vuelve a aplicar |
 | | `routing_key` | `varchar(200)` | |
 | | `payload` | `text` | |
@@ -1681,7 +1682,7 @@ No es un agregado: no tiene `IRepository<T>`, no emite eventos y se persiste con
 
 ### 14.6 Migraciones, concurrencia y unidad de trabajo
 
-- **Migraciones** (`Infrastructure/Migrations/`): `InicialContratos` (esquema de los cinco agregados y la réplica), `MensajeriaOutboxInbox` (`outbox_messages`, `eventos_procesados`) `SagaCateringYFechasDeAuditoria` (estado `PENDIENTE_CONFIRMACION`/`ANULADO`, `factura_id` nulable, `fecha_creacion`/`fecha_modificacion`; las filas existentes toman `now()` del momento de migrar) y `OutboxTopeDeIntentos` (`intentos`, `ultimo_error` y `fallido_en` en `outbox_messages`). Se generan con `dotnet ef migrations add` y se aplican al arrancar (§17.3). `ContratosDbContextFactory` permite generarlas en tiempo de diseño.
+- **Migraciones** (`Infrastructure/Migrations/`): `InicialContratos` (esquema de los cinco agregados y la réplica), `MensajeriaOutboxInbox` (`outbox_messages`, `eventos_procesados`) `SagaCateringYFechasDeAuditoria` (estado `PENDIENTE_CONFIRMACION`/`ANULADO`, `factura_id` nulable, `fecha_creacion`/`fecha_modificacion`; las filas existentes toman `now()` del momento de migrar) `OutboxTopeDeIntentos` (`intentos`, `ultimo_error` y `fallido_en` en `outbox_messages`) y `AgregarCorrelationIdAlOutbox` (`correlation_id varchar(64)` nulable en `outbox_messages`, H3). Se generan con `dotnet ef migrations add` y se aplican al arrancar (§17.3). `ContratosDbContextFactory` permite generarlas en tiempo de diseño.
 - **Concurrencia**: `Contrato` tiene un token de concurrencia sobre `xmin` (`IsRowVersion`) que resuelve la carrera entre una respuesta de la saga y el TIMEOUT; la colisión sale como 409 `CONFLICTO_DE_CONCURRENCIA` (§13.4).
 - **Unidad de trabajo**: `UnitOfWork.CommitAsync` recoge los `DomainEvents` del `ChangeTracker`, los limpia, los publica por MediatR (las políticas escriben en el outbox, §8.2) y **después** llama a `SaveChangesAsync`: agregados y outbox entran en una sola transacción. `ContratosDbContext` ignora el tipo `DomainEvent`. Cada handler hace a lo sumo un `CommitAsync`.
 
@@ -1809,15 +1810,16 @@ Es la defensa automática contra que un contrato se rompa de un lado sin que el 
 |---|---|---|---|
 | Domain | `Contratos.Domain.Tests` | §15.1 | `dotnet test tests/Contratos.Domain.Tests` |
 | Application | `Contratos.Application.Tests` | §15.2 y §15.3 | `dotnet test tests/Contratos.Application.Tests` |
-| Integración | `Contratos.IntegrationTests` | Flujos F4 a F11 (§21.6); `MiddlewareDeErroresTests` lleva `Capa=Unit` porque no usa la base | `dotnet test --filter Capa=Integracion` (requiere Docker) |
+| Integración | `Contratos.IntegrationTests` | Flujos F4 a F12 (§21.6); `MiddlewareDeErroresTests` y `ContextoDeCorrelacionTests` llevan `Capa=Unit` porque no usan la base | `dotnet test --filter Capa=Integracion` (requiere Docker) |
 
-El rasgo `Capa=Unit` solo lo llevan algunas clases (`ContratoSagaTests`, las de `Saga/` y `Tareas/` de Application, `ZonaNegocioTests` y `MiddlewareDeErroresTests`): `dotnet test --filter Capa=Unit` **no** ejecuta todo Domain y Application, que se corren por proyecto como indica la tabla. Regla de cobertura (K4): un test por invariante, un test de contrato por evento y el Outbox y el Inbox con al menos un test de integración (F4 el Inbox; F10 la escritura del Outbox, que lee la tabla `outbox_messages` con el publicador real, y F11 el relay).
+El rasgo `Capa=Unit` solo lo llevan algunas clases (`ContratoSagaTests`, las de `Saga/` y `Tareas/` de Application, `ZonaNegocioTests`, `MiddlewareDeErroresTests` y `ContextoDeCorrelacionTests`): `dotnet test --filter Capa=Unit` **no** ejecuta todo Domain y Application, que se corren por proyecto como indica la tabla. Regla de cobertura (K4): un test por invariante, un test de contrato por evento y el Outbox y el Inbox con al menos un test de integración (F4 el Inbox; F10 la escritura del Outbox, que lee la tabla `outbox_messages` con el publicador real, y F11 el relay).
 
 | Qué no se prueba | Riesgo aceptado |
 |---|---|
 | **Concurrencia real sobre C3** | Dos contrataciones simultáneas de catering para el mismo paciente. El índice único filtrado es la defensa; ningún test lanza dos transacciones a la vez |
 | **Broker y Consul reales** | Los flujos de integración no levantan RabbitMQ ni Consul (§21.6). La prueba de punta a punta del sistema es `pruebas/flujo-e2e.ps1` del repositorio del API Gateway |
 | **El relay del outbox contra un RabbitMQ real** | Se prueban la escritura del outbox (F10), el ciclo del relay con un publicador falso (F11) y el inbox (F4), no la publicación con *publisher confirms*: el proyecto de integración no levanta un broker |
+| **`correlation_id` en el mensaje AMQP real** (H3) | F11 prueba que el relay entrega a `IPublicadorOutbox` el id de la fila; que `RabbitMqPublicador` lo ponga en `properties.CorrelationId` y que `ConsumidorEventosIntegracion` lo lea de `BasicProperties` no se prueba sin broker (lo cubre `flujo-e2e.ps1` del gateway). Tampoco se prueba el formato de los logs (`IncludeScopes`) |
 
 ---
 
@@ -1855,6 +1857,7 @@ La cadena completa, del enunciado del cliente a la línea de test. Es lo que per
 | RN-05, RN-19 | C23 | `Contrato.ContratarCatering`, `Confirmar`, `Anular` + `ConfirmarContratoCateringCommandHandler` | `Domain/Contratos/Contrato.cs`, `Application/Saga/ConfirmarContratoCatering/…Handler.cs` | `ContratoSagaTests.Confirmar_ContratoPendiente_PasaAActivoConFacturaYEmiteContratoConfirmado`, `ConfirmarContratoCateringCommandHandlerTests.Handle_ContratoPendiente_LoActivaYEmiteLaFacturaConElPrecioCongelado`, F5-SagaCatering |
 | RN-20 | C12 (proceso diario) | `CompletarContratosVencidosCommandHandler` + `TareasProgramadasBackgroundService` | `Application/Contratos/CompletarContratosVencidos/…Handler.cs`, `Infrastructure/Tareas/TareasProgramadasBackgroundService.cs` | `CompletarContratosVencidosCommandHandlerTests.Handle_ContratoCuyaVigenciaTerminoAyer_LoCompletaYEmiteContratoCompletado` |
 | — | M4, M5 (Outbox, Inbox) | `OutboxIntegrationEventPublisher`, `ProcesadorMensajeIntegracion` | `Infrastructure/Messaging/` | F4-InboxAtomico (`InboxAtomicoTests`) |
+| — | H3 (correlation id) | `ContextoDeCorrelacion`, `CorrelacionMiddleware`, `OutboxIntegrationEventPublisher`, `ProcesadorOutbox`, `ProcesadorMensajeIntegracion`, `TareasProgramadasBackgroundService` | `Infrastructure/Correlacion/`, `WebApi/Middleware/CorrelacionMiddleware.cs` | F12-Correlacion (`ContextoDeCorrelacionTests`, `CorrelacionHttpTests`, `CorrelacionOutboxTests`), F11 (`OutboxRelayTests.FilaConCorrelationId_*`, `FilaSinCorrelationId_*`) |
 | — | S4 (pertenencia) | `Pertenencia` | `WebApi/Seguridad/Pertenencia.cs` | F8-Pertenencia (`PertenenciaTests`) |
 | — | D7, D8 (reloj y auditoría) | `ZonaNegocio`, `Auditoria` | `Application/Configuration/ZonaNegocio.cs`, `Infrastructure/Persistence/Auditoria.cs` | `ZonaNegocioTests`, F7-Auditoria (`AuditoriaTests`) |
 
@@ -1882,6 +1885,7 @@ Las claves se leen de `appsettings.json` / `appsettings.Development.json` y se s
 | `Facturacion:PorcentajeImpuesto` | `13` | Tasa de RN-25 (C11) |
 | `Saga:TimeoutMinutos` | `10` | TIMEOUT de la saga de catering |
 | `Tareas:Habilitado`, `Tareas:IntervaloSegundos` | `true`, `60` | Proceso programado (§21.5) |
+| `Logging:Console:FormatterOptions:IncludeScopes` | `true` | H3: cada línea de log de una petición, un mensaje o una ejecución del job lleva su `CorrelationId` (§21.7) |
 
 ### 17.3 Ejecución
 
@@ -1992,7 +1996,7 @@ Cómo participa BC3 en el sistema integrado. Las reglas comunes que aplica son M
 
 | Pieza | Implementación en BC3 |
 |---|---|
-| Publicación (M4) | `OutboxIntegrationEventPublisher` agrega la fila a `outbox_messages` dentro de `UnitOfWork.CommitAsync`, antes de `SaveChangesAsync` (§14.4): el evento se guarda en la misma transacción que los agregados. `OutboxPublisherBackgroundService` ejecuta cada 3 s un ciclo de `ProcesadorOutbox`, que publica en RabbitMQ con *publisher confirms* (`RabbitMqPublicador`, detrás de `IPublicadorOutbox`); el `message_id` es el `Id` de la fila |
+| Publicación (M4) | `OutboxIntegrationEventPublisher` agrega la fila a `outbox_messages` dentro de `UnitOfWork.CommitAsync`, antes de `SaveChangesAsync` (§14.4): el evento se guarda en la misma transacción que los agregados. `OutboxPublisherBackgroundService` ejecuta cada 3 s un ciclo de `ProcesadorOutbox`, que publica en RabbitMQ con *publisher confirms* (`RabbitMqPublicador`, detrás de `IPublicadorOutbox`); el `message_id` es el `Id` de la fila y el `correlation_id` AMQP es el `correlation_id` de la fila (o su `Id` si es una fila anterior a la columna, H3, §21.7) |
 | Relay del outbox (M4) | En una transacción toma hasta 20 filas pendientes (`procesado_en` y `fallido_en` nulos) en orden de `ocurrido_en` con `FOR UPDATE SKIP LOCKED`: con varias réplicas cada fila la publica un solo relay. Si el broker no responde (`AsegurarConexion`), corta el ciclo sin contar intentos. Si falla la publicación de una fila con el broker disponible, suma un intento, guarda `ultimo_error` y corta el lote para conservar el orden; al llegar a **10 intentos** marca `fallido_en`, lo registra como error y sigue con la siguiente fila |
 | Consumo (M2, M3) | `ConsumidorEventosIntegracion`: exchange topic durable `nurtricenter.events`, cola `ms-contratos.eventos` (`RabbitMq:Cola`), DLX `nurtricenter.events.dlx` y cola `ms-contratos.eventos.dlq`. Enlaza las routing keys de los manejadores registrados (`IManejadorEventoIntegracion`) |
 | Inbox (M5, M6) | `ProcesadorMensajeIntegracion` guarda la fila de `eventos_procesados` y el efecto en **una sola transacción** (§21.3). Además cada manejador es idempotente (§9.3) |
@@ -2028,7 +2032,7 @@ Los contratos campo a campo son los del catálogo de eventos (§5 y §5.1; no se
 
 Un payload ilegible no llega a ningún handler HTTP, así que no corresponde un código de §13. `ProcesadorMensajeIntegracion` devuelve `AlDeadLetter` y el consumidor lo **rechaza sin reencolar** (`BasicReject`, `requeue: false`): RabbitMQ lo deriva a `ms-contratos.eventos.dlq` para revisarlo a mano (M3). Lo mismo pasa con una regla de negocio que rechaza el mensaje (`DomainException`, p. ej. `CATALOGO_MAL_CONFIGURADO` al procesar `evaluacion.registrada`): es determinista y reintentarla fallaría igual (`InboxAtomicoTests`). Un error transitorio, incluida la carrera de la saga (`DbUpdateConcurrencyException`), por ejemplo que la base no responda, devuelve `Reintentar` (`BasicNack` con reencolado) la primera vez; si el mensaje ya era una reentrega (`Redelivered`) y vuelve a fallar, también va a la DLQ. Esta regla reemplaza a `TryParse`/`DomainException` solo para la entrada por el bus.
 
-**Inbox atómico (M5).** `ProcesadorMensajeIntegracion` abre una transacción, ejecuta el manejador (que hace sus propios `SaveChanges` con el mismo `DbContext`), agrega la fila de `eventos_procesados` y confirma todo junto. Si el proceso cae entre el efecto y la marca, no queda ninguno de los dos y el mensaje se reprocesa limpio. El consumidor traduce el resultado (`Confirmado`, `Duplicado`, `AlDeadLetter`, `Reintentar`) a ack, reject o nack. Si el mensaje no trae `message_id`, el consumidor usa el SHA-256 de la routing key y el cuerpo. Lo prueba F4-InboxAtomico.
+**Inbox atómico (M5).** `ProcesadorMensajeIntegracion` abre una transacción, ejecuta el manejador (que hace sus propios `SaveChanges` con el mismo `DbContext`), agrega la fila de `eventos_procesados` y confirma todo junto. Si el proceso cae entre el efecto y la marca, no queda ninguno de los dos y el mensaje se reprocesa limpio. El consumidor traduce el resultado (`Confirmado`, `Duplicado`, `AlDeadLetter`, `Reintentar`) a ack, reject o nack. Si el mensaje no trae `message_id`, el consumidor usa el SHA-256 de la routing key y el cuerpo. Lo prueba F4-InboxAtomico. El consumidor también pasa la propiedad AMQP `correlation_id`, que el procesador establece como contexto de todo el procesamiento (§21.7).
 
 ### 21.4 Saga de contratación de catering
 
@@ -2062,6 +2066,19 @@ PostgreSQL real con Testcontainers y `WebApplicationFactory`, sin broker ni Cons
 | F8-Pertenencia | Facturas y controles con rol `paciente`: propio 200, ajeno, sin `paciente_id` u otro rol 403 `ACCESO_DENEGADO`, `admin` 200 |
 | F9-Respuestas | A5: crear, actualizar, desactivar, contratar, pagar, cancelar y pagar un control responden 200 con el recurso de su GET; `/health` anónimo con la base y el broker, 503 con el broker caído; un token con varios `rol` ⇒ 403; sin token, un path sin atributo ⇒ 401 (`FallbackPolicy`) |
 | F10-Outbox | Con el publicador real (`OutboxIntegrationEventPublisher`, no el de captura): contratar catering guarda el contrato y una sola fila `servicio.contratado` pendiente (`ProcesadoEn` nulo) con `contratoId`, `pacienteId` y `tipoServicio` del contrato; un 409 C3 no escribe ninguna fila |
-| F11-RelayOutbox | `ProcesadorOutbox` con un publicador falso: una fila que falla siempre se marca `fallido_en` al décimo intento y la siguiente se publica; con el broker caído no suma intentos; un fallo suma un intento, guarda `ultimo_error` y no publica las siguientes; dos ciclos concurrentes publican cada fila una sola vez |
+| F11-RelayOutbox | `ProcesadorOutbox` con un publicador falso: una fila que falla siempre se marca `fallido_en` al décimo intento y la siguiente se publica; con el broker caído no suma intentos; un fallo suma un intento, guarda `ultimo_error` y no publica las siguientes; dos ciclos concurrentes publican cada fila una sola vez; el publicador recibe el `correlation_id` de la fila, o el `Id` de la fila si es nulo (H3) |
+| F12-Correlacion | H3: `X-Correlation-Id` válido vuelve igual en la respuesta; ausente o inválido (espacios, 65 caracteres) se reemplaza por uno válido; un 401 también lo trae. La fila de outbox guarda el id del contexto (y uno nuevo sin contexto); un `POST /api/contratos` con la cabecera deja ese id en `servicio.contratado`; `calendario.creado` con `correlation_id` X deja X en `contrato.confirmado` y `factura.emitida`; sin `correlation_id` válido, `contrato.anulado` hereda el `message_id`; el ciclo del job de TIMEOUT abre un id propio aunque haya otro en el contexto. `ContextoDeCorrelacionTests` (unitarios): formato, `Nuevo` y restauración al liberar |
 
 El 503 `SERVICIO_NO_DISPONIBLE` de una base detenida se prueba sobre el middleware (`MiddlewareDeErroresTests`), no con la base real detenida.
+
+### 21.7 Correlation id de punta a punta (H3)
+
+| Punto | Implementación en BC3 |
+|---|---|
+| Contexto | `Infrastructure/Correlacion/ContextoDeCorrelacion`: `AsyncLocal<string?>`; válido si cumple `^[A-Za-z0-9._-]{1,64}$`; uno nuevo es un GUID en formato `N` (32 hex). `Establecer(id)` restaura el anterior al liberarse |
+| Petición HTTP | `CorrelacionMiddleware`, primero del pipeline (antes de Swagger y de `ExceptionHandlingMiddleware`): toma `X-Correlation-Id` si es válido o genera uno (nunca rechaza), lo establece como contexto, abre un scope de log `CorrelationId` y lo devuelve en `Response.OnStarting`, así también lo traen 401, 403, 404, 413, 415 y 500 |
+| Outbox | `OutboxIntegrationEventPublisher` completa `correlation_id = ContextoDeCorrelacion.Actual ?? Nuevo()` (§14.2) |
+| Relay | `ProcesadorOutbox` pasa `fila.CorrelationId ?? fila.Id` a `IPublicadorOutbox.PublishRawAsync`; `RabbitMqPublicador` lo pone en `properties.CorrelationId` y el log `[Outbox] Publicado` lo incluye |
+| Consumo | `ConsumidorEventosIntegracion` pasa `BasicProperties.CorrelationId` a `ProcesadorMensajeIntegracion.ProcesarAsync`, que usa ese valor si es válido o el `message_id` efectivo, y lo establece (contexto + scope de log) alrededor de inbox, manejador y outbox: en la saga, `contrato.confirmado`, `factura.emitida` y `contrato.anulado` heredan el id de `calendario.*`. El contexto se abre en el procesador y no en el consumidor para poder probarlo sin broker (F12) |
+| Job | `TareasProgramadasBackgroundService.EjecutarCicloAsync` abre un id nuevo por ejecución: el `contrato.anulado` por TIMEOUT y el `contrato.completado` del cierre diario lo llevan |
+| Logs | `Logging:Console:FormatterOptions:IncludeScopes = true`: las líneas de la petición, del mensaje y del ciclo del job llevan `CorrelationId` |
