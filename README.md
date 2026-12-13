@@ -9,15 +9,15 @@ publicado por el API Gateway.
 `ms-contratos-facturacion` gestiona el catálogo de servicios, contrata en
 nombre del paciente y **factura cada contratación**: `EVALUACION` y `ASESORAMIENTO`
 en el mismo commit que el contrato; `CATERING` cuando ms-catering confirma el
-calendario (saga de contratación, `docs/DESIGN.md` §21.4).
+calendario (saga de contratación, [DESIGN §21.4](docs/DESIGN.md#214-saga-de-contratación-de-catering)).
 
-Es un **subdominio genérico** — contratar, facturar y cobrar es un problema
-que el mercado ya resolvió, no aporta ventaja competitiva propia — pero es
-**el contexto que habilita a los demás**: el evento `ServicioContratado` que
-publica dispara la consulta inicial en BC1 (Gestión de Pacientes), la
-creación del plan alimenticio en BC2 (Planificación Nutricional) y el
-calendario de entregas en BC4 (Gestión de Catering). Sin una contratación
-registrada aquí, ningún otro contexto tiene por qué actuar.
+Es un **subdominio genérico** (contratar, facturar y cobrar es un problema que
+el mercado ya resolvió) pero es **el contexto que habilita a los demás**: el
+evento `servicio.contratado` que publica hace que BC4 (Gestión de Catering) cree
+el calendario de entregas de un `CATERING`, que BC2 (Planificación Nutricional)
+habilite la creación de planes con un `ASESORAMIENTO` y que BC5 (Producción)
+lo replique. Sin una contratación registrada aquí, ningún otro contexto tiene
+por qué actuar.
 
 ## 2. Funcionalidades
 
@@ -67,229 +67,27 @@ Las flechas se leen "depende de". Ninguna capa depende de una capa que la
 envuelve: `Domain` no conoce EF Core, HTTP ni MediatR (salvo los
 `record : DomainEvent`), y `Application` no conoce PostgreSQL ni ASP.NET Core.
 
-## 4. Diagrama de clases del dominio
+## 4. Modelo de dominio
 
-Solo la capa `src/Contratos.Domain`: los cuatro agregados, la entidad hija,
-los value objects y las enumeraciones, tal como existen en el código.
+Cuatro agregados en `src/Contratos.Domain`: `ServicioCatalogo` (catálogo y precio
+vigente), `Contrato` (copia congelada del servicio, vigencia y pago único),
+`Factura` (con su entidad hija `LineaFactura`; nace de una contratación o de un
+control adicional) y `ControlAdicional`. Value objects: `Money` (monto + moneda
+`{ BOB, USD }`), `Servicio`, `Vigencia` y `Pago`. El contrato de catering nace
+`PENDIENTE_CONFIRMACION` y pasa a `ACTIVO` o `ANULADO` por la saga.
 
-```mermaid
-classDiagram
-    direction LR
-
-    class ServicioCatalogo {
-        <<Aggregate Root>>
-        +ServicioCatalogoId ServicioId
-        +TipoServicio Tipo
-        +string Nombre
-        +Money PrecioVigente
-        +bool Activo
-        +Crear(tipo, nombre, precio)$ ServicioCatalogo
-        +ActualizarPrecio(nuevoPrecio) void
-        +Desactivar() void
-        +ObtenerServicioParaContrato() Servicio
-    }
-
-    class Contrato {
-        <<Aggregate Root>>
-        +ContratoId ContratoId
-        +PacienteId PacienteId
-        +Servicio Servicio
-        +DateOnly FechaContratacion
-        +Vigencia Vigencia
-        +EstadoContrato Estado
-        +FacturaId FacturaId
-        +Pago Pago
-        +Contratar(contratoId, pacienteId, servicio, vigencia, facturaId)$ Contrato
-        +RegistrarPago(pago) void
-        +Cancelar() void
-        +Completar(hoy) void
-        +EstadoDerivado(hoy) EstadoContrato
-        +EstaVigente(hoy) bool
-        +EsCatering() bool
-    }
-
-    class Factura {
-        <<Aggregate Root>>
-        +FacturaId FacturaId
-        +PacienteId PacienteId
-        +OrigenFactura Origen
-        +Guid ReferenciaId
-        +DateOnly Fecha
-        +IReadOnlyCollection~LineaFactura~ Lineas
-        +Money Subtotal
-        +Money Impuesto
-        +Money Total
-        +EstadoFactura Estado
-        +Emitir(pacienteId, origen, referenciaId, detalles, pctImpuesto)$ Factura
-        +MarcarPagada() void
-        +Anular() void
-    }
-
-    class LineaFactura {
-        <<Entity>>
-        +LineaFacturaId LineaId
-        +string Concepto
-        +int Cantidad
-        +Money PrecioUnitario
-        +Money Subtotal
-    }
-
-    class ControlAdicional {
-        <<Aggregate Root>>
-        +ControlId ControlId
-        +PacienteId PacienteId
-        +EvaluacionId EvaluacionId
-        +DateOnly Fecha
-        +Money Cobro
-        +FacturaId FacturaId
-        +bool Pagado
-        +Generar(controlId, pacienteId, evaluacionId, fecha, cobro, facturaId)$ ControlAdicional
-        +MarcarPagado() void
-    }
-
-    class Servicio {
-        <<Value Object>>
-        +TipoServicio Tipo
-        +string Nombre
-        +Money Precio
-        +Crear(tipo, nombre, precio)$ Servicio
-        +Clonar() Servicio
-    }
-
-    class Vigencia {
-        <<Value Object>>
-        +DateOnly FechaInicio
-        +DateOnly FechaFin
-        +int DuracionDias
-        +Desde(fechaInicio, duracionDias)$ Vigencia
-        +EstaVigenteEn(fecha) bool
-        +Clonar() Vigencia
-    }
-
-    class Money {
-        <<Value Object>>
-        +decimal Monto
-        +string Moneda
-        +Crear(monto, moneda)$ Money
-        +Sumar(otro) Money
-        +PorPorcentaje(pct) Money
-        +Cero(moneda)$ Money
-        +Clonar() Money
-    }
-
-    class Pago {
-        <<Value Object>>
-        +DateOnly Fecha
-        +Money Monto
-        +string Referencia
-        +Crear(fecha, monto, referencia)$ Pago
-        +Clonar() Pago
-    }
-
-    class TipoServicio {
-        <<Enumeration>>
-        EVALUACION
-        ASESORAMIENTO
-        CATERING
-    }
-
-    class EstadoContrato {
-        <<Enumeration>>
-        ACTIVO
-        COMPLETADO
-        CANCELADO
-    }
-
-    class EstadoFactura {
-        <<Enumeration>>
-        EMITIDA
-        PAGADA
-        ANULADA
-    }
-
-    class OrigenFactura {
-        <<Enumeration>>
-        CONTRATACION
-        CONTROL_ADICIONAL
-    }
-
-    ServicioCatalogo "1" *-- "1" Money : PrecioVigente
-    ServicioCatalogo "1" ..> "1" TipoServicio : Tipo
-    ServicioCatalogo "1" ..> "0..*" Servicio : produce copia congelada
-
-    Contrato "1" *-- "1" Servicio : Servicio
-    Contrato "1" *-- "1" Vigencia : Vigencia
-    Contrato "1" *-- "0..1" Pago : Pago
-    Contrato "1" ..> "1" EstadoContrato : Estado
-    Contrato "1" ..> "1" Factura : FacturaId
-
-    Factura "1" *-- "1..*" LineaFactura : Lineas
-    Factura "1" *-- "3" Money : Subtotal Impuesto Total
-    Factura "1" ..> "1" EstadoFactura : Estado
-    Factura "1" ..> "1" OrigenFactura : Origen
-
-    LineaFactura "1" *-- "1" Money : PrecioUnitario
-
-    ControlAdicional "1" *-- "1" Money : Cobro
-    ControlAdicional "1" ..> "1" Factura : FacturaId
-
-    Servicio "1" *-- "1" Money : Precio
-    Servicio "1" ..> "1" TipoServicio : Tipo
-    Pago "1" *-- "1" Money : Monto
-```
-
-**Notas de lectura.** El rombo lleno (`*--`) es composición dentro del límite
-del agregado; la flecha punteada (`..>`) es referencia por identificador o
-dependencia de tipo, nunca una relación de objetos entre agregados —
-`Contrato ..> Factura` es un `FacturaId`, no una instancia de `Factura`. Los
-IDs tipados (`ContratoId`, `FacturaId`, `PacienteId`, etc.) no se dibujan como
-clases aparte: son `sealed record` de un solo campo `Guid` y aquí se muestran
-como el tipo de cada atributo, igual que en el código. `Moneda` tampoco es una
-clase: es un conjunto cerrado de códigos (`{ BOB, USD }`) validado dentro del
-propio `Money`, no un enum de C#. `PacienteConocido` (read model de
-`Contratos.Application`) y los eventos de dominio quedan fuera a propósito:
-esta es solo la capa `Contratos.Domain`.
+El diagrama de clases, los límites de cada agregado y sus métodos están en
+[DESIGN §5](docs/DESIGN.md#5-modelo-de-dominio); las máquinas de estado, en
+[DESIGN §7](docs/DESIGN.md#7-máquinas-de-estado).
 
 ## 5. Invariantes (C1–C23)
 
-Las de la primera tabla se hacen cumplir dentro de `Contratos.Domain`. Las de la segunda son de
-**orquestación** (§6.1 de `docs/DESIGN.md`): cruzan agregados, el repositorio
-o la réplica `PacienteConocido`, y ningún agregado puede garantizarlas por sí
-solo — viven en `Contratos.Application`.
-
-### Invariantes de dominio
-
-| Código | RN | Regla de negocio | Dónde se hace cumplir |
-|---|---|---|---|
-| **C6** | RN-18 | `Factura` pasa a `PAGADA` o `ANULADA` solo desde `EMITIDA`; ambos son terminales. | Agregado `Factura` |
-| **C11** | RN-25 | Subtotal, impuesto y total **se calculan siempre**; ningún importe se recibe desde fuera. | Agregado `Factura` |
-| **C4** | RN-01b, RN-01 | El contrato de catering dura 15 o 30 días; su vigencia se deriva del plan activo replicado. | Agregado `Contrato` (`ContratarCatering`) |
-| **C12** | RN-20 | Un contrato se completa solo si estaba `ACTIVO` y su vigencia ya terminó. Lo materializa el proceso diario; al recontratar queda como red de seguridad. | Agregado `Contrato` |
-| **C13** (unicidad) | RN-18 | Un contrato registra a lo sumo un `Pago`. | Agregado `Contrato` |
-| **C14** | RN-20 | `CANCELADO` es terminal: no admite pago ni una segunda cancelación. | Agregado `Contrato` |
-| **C15** | RN-26 | El contrato copia el precio vigente del catálogo; el catálogo exige nombre y solo cambia precio si está activo. | Agregado `ServicioCatalogo` |
-| **C17** | RN-01 | Vigencia coherente: `FechaFin = FechaInicio + DuracionDias − 1`. | VO `Vigencia` |
-| **C18** | RN-25, DESIGN.md §5.4 | `Money` nunca negativo, moneda en la lista cerrada `{ BOB, USD }`, solo se suma entre la misma moneda. | VO `Money` |
-| **C19** | RN-25 | `LineaFactura` exige concepto y `Cantidad > 0`; su `Subtotal` se calcula, nunca se recibe. | Entidad `LineaFactura` |
-| **C20** | RN-18 | `Pago` exige `Monto > 0`; una referencia nula se normaliza a cadena vacía. | VO `Pago` |
-| **C21** | RN-06, RN-18 | `ControlAdicional` nace con `Cobro > 0` y sin pagar; se paga una sola vez. | Agregado `ControlAdicional` |
-| **C22** | — | Ningún identificador tipado admite `Guid.Empty`. | VOs de ID |
-| **C23** | RN-05, RN-19 | Saga de catering: el catering nace `PENDIENTE_CONFIRMACION` y se confirma (`ACTIVO`) o se anula (`ANULADO`) una sola vez. | Agregado `Contrato` |
-
-### Invariantes de orquestación (Application)
-
-| Código | RN | Regla de negocio | Dónde se hace cumplir |
-|---|---|---|---|
-| **C1** | RN-05 | Solo se contrata para un paciente conocido (réplica `PacienteConocido`). | `ContratarServicioCommandHandler` |
-| **C2** | RN-03, RN-01b | Contratar `CATERING` exige plan alimenticio activo replicado. | `ContratarServicioCommandHandler` |
-| **C3** | RN-19 | Máximo un contrato `CATERING` `ACTIVO` o `PENDIENTE_CONFIRMACION` por paciente, con solape de vigencia; no aplica a `EVALUACION` ni `ASESORAMIENTO`. | `ContratarServicioCommandHandler` + índice único en base de datos |
-| **C5** | RN-05 | Toda contratación emite su factura en un solo commit: `EVALUACION` y `ASESORAMIENTO` al contratar, `CATERING` al confirmarse. | `ContratarServicioCommandHandler`, `ConfirmarContratoCateringCommandHandler` + `UnitOfWork` |
-| **C7** | RN-06 | Se genera `ControlAdicional` cobrable solo si la evaluación es `CONTROL` y el paciente no tiene catering vigente ese día. | `ProcesarEvaluacionRegistradaCommandHandler` |
-| **C8** | RN-18 | Cancelar un contrato anula su factura solo si sigue `EMITIDA`. | `CancelarContratoCommandHandler` |
-| **C9** | RN-01 | No se contrata un servicio inactivo en el catálogo. | `ContratarServicioCommandHandler` |
-| **C10** | DESIGN.md §9 | Máximo un `ControlAdicional` por `evaluacionId`. | `ProcesarEvaluacionRegistradaCommandHandler` + índice único en base de datos |
-| **C13** (monto exacto) | RN-18 | El pago cubre exactamente el total de la factura, en su misma moneda. | `RegistrarPagoCommandHandler` |
-| **C16** | RN-12, DESIGN.md §9.4 | `pacienteNombre` y `nroIdentificacion` salen de la réplica local, nunca de una consulta a BC1. | `PublicarServicioContratadoHandler` |
+Las de dominio (C4, C6, C11, C12, C13 unicidad, C14, C15, C17–C23) las hace
+cumplir `Contratos.Domain`; las de orquestación (C1, C2, C3, C5, C7, C8, C9,
+C10, C13 monto exacto, C16) cruzan agregados o la réplica `PacienteConocido` y
+viven en los handlers de `Contratos.Application`. Enunciado, dónde vive cada una
+y su código de error: [DESIGN §6](docs/DESIGN.md#6-invariantes) y
+[§13](docs/DESIGN.md#13-catálogo-de-errores).
 
 ## 6. Endpoints de la API
 
@@ -368,13 +166,16 @@ idempotencia por `message_id`.
 
 ### Publica
 
-| Evento | Destino | Se dispara |
+| Evento | Destino (con efecto) | Se dispara |
 |---|---|---|
-| `servicio.contratado` | BC3 → BC4, BC2, BC5 | En el mismo commit que crea el contrato, una sola vez por contrato |
-| `factura.emitida` | BC3 → consumidor externo (informativo) | En el mismo commit que emite la factura: contratación, confirmación de un catering y control adicional |
-| `contrato.cancelado`, `contrato.completado`, `contrato.confirmado`, `contrato.anulado` | BC3 → BC4 y otros | Al cancelar, al cierre diario por vencimiento y en la saga de catering |
+| `servicio.contratado` | BC4 (`CATERING`), BC2 (`ASESORAMIENTO`), BC5 | En el mismo commit que crea el contrato, una sola vez por contrato |
+| `factura.emitida` | Nadie: informativo (M8) | En el mismo commit que emite la factura: contratación, confirmación de un catering y control adicional |
+| `contrato.cancelado` | BC4, BC2 (BC6 solo lo registra en el log) | Al cancelar un contrato |
+| `contrato.completado` | BC4 | Al cierre diario por vencimiento (proceso programado) |
+| `contrato.confirmado` | Nadie: informativo (M8) | Al confirmarse el catering (saga) |
+| `contrato.anulado` | BC4, BC5 | Al anular un catering pendiente por rechazo del calendario o TIMEOUT (saga) |
 
-Todos se escriben en `outbox_messages` en la misma transacción que el agregado y un relay los publica en RabbitMQ (exchange `nurtricenter.events`). Cada fila guarda el `correlation_id` de la operación que la escribió (cabecera `X-Correlation-Id` de la petición, `correlation_id` del mensaje consumido o un id nuevo por ejecución del job) y el relay lo publica como propiedad AMQP `correlation_id` (H3, `docs/DESIGN.md` §21.7). Toda respuesta HTTP devuelve `X-Correlation-Id`.
+Todos se escriben en `outbox_messages` en la misma transacción que el agregado y un relay los publica en RabbitMQ (exchange `nurtricenter.events`). Cada fila guarda el `correlation_id` de la operación que la escribió y el relay lo publica como propiedad AMQP `correlation_id`; toda respuesta HTTP devuelve `X-Correlation-Id` (H3, [DESIGN §21.7](docs/DESIGN.md#217-correlation-id-de-punta-a-punta-h3)).
 
 ### Consume
 
@@ -440,16 +241,10 @@ dotnet test --filter Capa=Integracion    # PostgreSQL real con Testcontainers: n
 dotnet test                              # todo
 ```
 
-**5. CI/CD.** El pipeline corre los tests sin secretos y, para desplegar, inyecta como secretos del repositorio
+**5. CI/CD.** Un pipeline corre los tests sin secretos y, para desplegar, inyecta como secretos del repositorio
 `JWT_SECRET`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` y `CONTRATOS_DB_PASSWORD` (los mismos nombres del `.env`); `JWT_ISSUER` y
-`JWT_AUDIENCE` pueden ser variables comunes.
-`dotnet test` corre `tests/Contratos.Domain.Tests` (un test por cada
-invariante de dominio, incluido el rechazo de `"EUR"` en `Money`) y
-`tests/Contratos.Application.Tests` (orquestación, idempotencia y contratos
-de eventos) y `tests/Contratos.IntegrationTests` (flujos F4–F7 contra
-PostgreSQL real con Testcontainers: inbox atómico, saga de catering, errores
-y auditoría; requiere Docker, `dotnet test --filter Capa=Integracion`). Las migraciones se aplican al arrancar en
-`Development` y, en Docker, con `Database:MigrarAlArrancar`.
+`JWT_AUDIENCE` pueden ser variables comunes. Qué cubre cada proyecto de test (Domain, Application, Integración con los
+flujos F4–F12) está en [DESIGN §15](docs/DESIGN.md#15-plan-de-pruebas) y [§21.6](docs/DESIGN.md#216-flujos-de-integración-probados-testscontratosintegrationtests).
 
 ### Demo
 

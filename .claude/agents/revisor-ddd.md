@@ -26,7 +26,7 @@ Busca, en este orden de gravedad:
 5. **Excepciones nativas y `Parse` sin guarda.** Todo fallo esperable es
    `DomainException(Error)`; toda conversión de texto usa `TryParse` (`docs/DESIGN.md` §13).
    Y `ErrorType` fuera de `Validation`/`Conflict` producido en Domain.
-6. **`DateTime.Now`** dentro del dominio en vez de una fecha recibida por parámetro (`docs/DESIGN.md` §9.3).
+6. **`DateTime.Now`** dentro del dominio en vez de una fecha recibida por parámetro (`docs/DESIGN.md` §5.6).
 
 Termina con una tabla: | # | Gravedad | Archivo:línea | Qué rompe | Arreglo |
 Ordenada por gravedad. Si no encuentras nada de un tipo, dilo explícitamente.

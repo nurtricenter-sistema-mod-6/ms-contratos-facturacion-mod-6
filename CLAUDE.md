@@ -17,7 +17,7 @@ Gestiona el catálogo de servicios, contrata en nombre del paciente, factura y c
 | Este `CLAUDE.md`, §5 | Las reglas comunes del sistema (G, A, D, M, S, H, K) que aplican aquí | `docs/DESIGN.md` en lo transversal |
 | `docs/DESIGN.md` | La especificación del servicio, en 21 secciones: modelo, invariantes (§6), eventos (§9, §21), errores (§13), persistencia (§14), decisiones (§18) y desviaciones (§19) | el código del servicio |
 | `.claude/rules/` | Reglas de las capas Domain y Infrastructure | — |
-| `INCOHERENCIAS.md` | Registro de contradicciones. **Solo existe desde la primera** (lo crea `/incoherencia`) | — |
+| `INCOHERENCIAS.md` (raíz del monorepo) | Registro global de contradicciones de todos los servicios. **Solo existe desde la primera** (lo crea `/incoherencia`) | — |
 
 - Los contratos campo a campo de los eventos son los del **catálogo de eventos del sistema** (§5 y §5.1);
   `docs/DESIGN.md` §9 y §21 dicen qué hace BC3 con cada uno. Un contrato de integración cambia primero en
@@ -47,10 +47,11 @@ src/Contratos.Application     commands, records de las queries, handlers, polít
                               Integracion/Manejadores/, Saga/, ReadModels/, puertos
 src/Contratos.Infrastructure  DbContext, configuraciones, repositorios, PacienteConocidoStore, UnitOfWork,
                               Queries/, Outbox, Inbox, RabbitMQ, proceso programado (Tareas/)
-src/Contratos.WebApi          controllers, Program.cs, middleware de errores, /health, Consul
+src/Contratos.WebApi          controllers, Program.cs, middleware de errores, /health, registro en Consul
+                              (ServiceRegistration + MantenedorDeRegistro, R-1)
 tests/Contratos.Domain.Tests       un test por invariante de dominio
 tests/Contratos.Application.Tests  orquestación, idempotencia, saga y contratos de eventos (EventosJson/)
-tests/Contratos.IntegrationTests   flujos contra PostgreSQL real (Testcontainers)
+tests/Contratos.IntegrationTests   flujos F4–F12 contra PostgreSQL real (Testcontainers), secreto JWT y registro en Consul
 ```
 
 - **Regla de dependencias (A1, A2):** WebApi → Application e Infrastructure; Infrastructure → Application → Domain.
@@ -74,7 +75,7 @@ tests/Contratos.IntegrationTests   flujos contra PostgreSQL real (Testcontainers
   sus fechas salen del `TimeProvider` inyectado (D7). `DateTime.UtcNow` solo en metadatos de infraestructura
   (`ocurrido_en` del outbox, `recibido_en` del inbox).
 - `IRepository<T>` solo tiene `GetByIdAsync` y `AddAsync`. Lo demás va en `IContratoRepository`,
-  `IFacturaRepository`, `IControlAdicionalRepository` e `IServicioCatalogoRepository`, declaradas en Application (§14.5).
+  `IFacturaRepository`, `IControlAdicionalRepository` e `IServicioCatalogoRepository`, declaradas en Application (`docs/DESIGN.md` §14.5).
 - `builder.Ignore(x => x.DomainEvents)` en cada agregado, y colecciones privadas mapeadas por string (`"_lineas"`).
 - `UnitOfWork.CommitAsync` publica los eventos de dominio por MediatR **antes** de `SaveChanges`: las
   políticas escriben el outbox en la misma transacción.
@@ -120,7 +121,7 @@ G2: un contrato de integración cambia en el orden catálogo → productor → c
   | Sin token / rol insuficiente o recurso ajeno | 401 / 403 | `NO_AUTENTICADO` / `ACCESO_DENEGADO` |
 
   Los mensajes exactos están en `src/Contratos.WebApi/Middleware/ErroresGenericos.cs` y `docs/DESIGN.md` §13.4.
-  Un error de negocio usa su código propio de §13, nunca uno de esta tabla.
+  Un error de negocio usa su código propio de `docs/DESIGN.md` §13, nunca uno de esta tabla.
 - D3: un agregado por transacción; lo que toca a otro viaja por evento. D4: cada regla del caso vive en su BC
   dueño (aquí: facturación al contratar, controles cobrados sin catering y la duración 15/30 del contrato de catering).
 - D5: todo cambio de estado que otro BC necesita conocer emite un evento. D6: nunca se inventa un dato faltante
@@ -133,7 +134,7 @@ G2: un contrato de integración cambia en el orden catálogo → productor → c
 **Mensajería (M).**
 - M1: exchange topic durable `nurtricenter.events`; routing keys `<entidad>.<participio>` en snake_case; una
   cola `<servicio>.eventos`. M2: DLX `nurtricenter.events.dlx` con una cola `<cola>.dlq`.
-- M3: un fallo transitorio se reintenta una vez y después va a la DLQ; un payload que viola el contrato
+- M3: un fallo transitorio (incluida una carrera de concurrencia, `DbUpdateConcurrencyException`) se reintenta una vez y después va a la DLQ; un payload que viola el contrato
   (ilegible o sin un id obligatorio) o que rechaza una regla de negocio (`DomainException`) va directo a la DLQ.
 - M4: el **Outbox** se escribe en la misma transacción que el agregado; un relay publica con publisher
   confirms y `message_id` es el Id de la fila de outbox. El relay toma las filas con bloqueo de fila que salta
@@ -141,8 +142,10 @@ G2: un contrato de integración cambia en el orden catálogo → productor → c
   fallidos con el broker disponible; una caída del broker no cuenta intentos.
 - M5: el **Inbox** (`message_id` + consumidor) se guarda en la misma transacción que el efecto. M6: los
   manejadores además son idempotentes.
-- M7: Ids UUID en texto, fechas de negocio `YYYY-MM-DD` (los instantes de auditoría, timestamp ISO 8601); cada evento conserva el estilo de su productor (.NET camelCase,
-  Python snake_case) y los consumidores toleran los dos. `monto` de `factura.emitida` viaja como número.
+- M7: Ids UUID en texto, fechas de negocio `YYYY-MM-DD`, importes decimales como texto (excepción: `monto` de
+  `factura.emitida` viaja como número); los instantes de auditoría (`fechaConfirmacion`, `fechaAnulacion`) viajan como
+  timestamp ISO 8601. Cada evento conserva el estilo de su productor (.NET camelCase, Python snake_case) y los
+  consumidores toleran los dos.
 - M8: todo evento publicado tiene un consumidor con efecto o está marcado como informativo en el catálogo.
 
 **Seguridad (S).**
@@ -152,7 +155,7 @@ G2: un contrato de integración cambia en el orden catálogo → productor → c
 - S6: `JWT_SECRET`, `JWT_ISSUER` y `JWT_AUDIENCE` son las mismas variables en todo el sistema, sin valores por defecto: salen del `.env` (no versionado; `.env.example` con marcadores) junto con las credenciales de RabbitMQ y de la base, y el servicio o el compose no arrancan si falta uno (R-8). Solo `appsettings.Development.json` y los tests (`ContratosWebApplicationFactory.SecretoJwt`) llevan un secreto. Las credenciales de RabbitMQ tampoco tienen valor por defecto: con `RabbitMq:Habilitado=true`, sin `RabbitMq:UserName`/`Password` el servicio no arranca (`CredencialesRabbitMqTests`); `guest`/`guest` solo en `appsettings.Development.json`.
 - S8: `FallbackPolicy` autenticada; solo `/health` es anónimo. Un token con más de un `rol` no tiene ninguno (403).
 
-**Descubrimiento y salud (H).** H1: registro en Consul con el nombre que usa el gateway (cada instancia lo comprueba periódicamente y lo rehace si Consul lo perdió, R-1). H2: `/health`
+**Descubrimiento y salud (H).** H1: registro en Consul con el nombre que usa el gateway y un check HTTP sobre `/health`; cada instancia lo comprueba periódicamente y lo rehace si Consul lo perdió (R-1). H2: `/health`
 comprueba la base y el broker y responde 200 o 503 con el formato único
 `{"estado":"DISPONIBLE"|"NO_DISPONIBLE","componentes":[{"nombre":"baseDeDatos",...},{"nombre":"broker",...}]}`.
 H3 (**DEBERÍA**): `X-Correlation-Id` de punta a punta. Se acepta si cumple `^[A-Za-z0-9._-]{1,64}$`; si falta o
@@ -165,7 +168,7 @@ escribe en el outbox abre un id nuevo por ejecución, y los logs de la petición
 
 **Clean Code y tests (K).**
 - K1: lenguaje ubicuo del caso (Paciente, Contrato, Factura, Plan...). K2: ninguna constante de negocio fija en
-  un handler (la tasa de impuesto vive en `FacturacionOptions`). K3: ninguna dependencia muerta sin documentar.
+  un handler (la tasa de impuesto vive en `FacturacionOptions`). K3: un único handler por acción y ninguna dependencia muerta sin documentar su motivo.
 - K4: un test unitario por invariante, un test de contrato por evento publicado o consumido, y Outbox e Inbox
   con al menos un test de integración. Tests AAA, un comportamiento por test, fechas fijas, aserciones con
   `Assert` de xUnit (nunca FluentAssertions); la integración corre contra una base real, nunca en memoria.
@@ -180,10 +183,10 @@ escribe en el outbox abre un id nuevo por ejecución, y los logs de la petición
 
 **Cuatro agregados:** `ServicioCatalogo`, `Contrato`, `Factura` y `ControlAdicional`. `LineaFactura` es la
 entidad hija de `Factura` y la única colección. `PacienteConocido` es un **read model**, no un agregado:
-`IPacienteConocidoStore`, con su propio `SaveChangesAsync` fuera del `UnitOfWork` (§5.7). `Factura` es agregado
-propio porque nace de dos orígenes y uno, el control adicional, no tiene contrato (§5.2).
+`IPacienteConocidoStore`, con su propio `SaveChangesAsync` fuera del `UnitOfWork` (`docs/DESIGN.md` §5.7). `Factura`
+es agregado propio porque nace de dos orígenes y uno, el control adicional, no tiene contrato (`docs/DESIGN.md` §5.2).
 
-**Diez invariantes viven fuera del agregado** (§6.1), y sus `Error` igual llevan el prefijo `C`:
+**Diez invariantes viven fuera del agregado** (`docs/DESIGN.md` §6.1), y sus `Error` igual llevan el prefijo `C`:
 
 | Código | Vive en | Por qué |
 |---|---|---|
@@ -237,7 +240,7 @@ Si dos fuentes se contradicen (este `CLAUDE.md`, `docs/DESIGN.md`, el catálogo 
 1. No la resuelvas por tu cuenta ni elijas la opción que te parezca mejor.
 2. No escribas código que dependa del punto en disputa. Si podés avanzar con otra parte, seguí y dejalo aislado.
 3. Registrala con `/incoherencia <descripción>`: agrega la entrada `INC-<n>` con estado `ABIERTA` en
-   `INCOHERENCIAS.md`, en la raíz de este repositorio, y crea el archivo con su plantilla si es la primera.
+   el `INCOHERENCIAS.md` global de la raíz del monorepo `api-integracion` (fuera del monorepo, el de la raíz de este repositorio), y crea el archivo con su plantilla si es la primera.
 4. Empezá la respuesta con `⚠ INC-<n>`, con las opciones y tu recomendación.
 5. Solo el usuario decide. Cuando decida, se anota su decisión en la entrada y pasa a `RESUELTA`.
 

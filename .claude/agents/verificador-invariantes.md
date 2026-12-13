@@ -19,7 +19,7 @@ construye una fila con:
 
 Reglas de verificación:
 - «¿Código?» = existe una comprobación real en el agregado o donde §6 diga que vive, no un TODO.
-- «¿Cita?» = el comentario nombra el código de invariante y su RN, así: `// C3 (RN-07)`.
+- «¿Cita?» = el comentario nombra el código de invariante y su RN, así: `// C3 (RN-19)`.
 - «¿Test?» = existe un test cuyo nombre o aserción contiene ese código (K4
   exige como mínimo uno por invariante).
 - «¿Error correcto?» = el `Error` devuelto es el del catálogo §13 y su `ErrorType` coincide

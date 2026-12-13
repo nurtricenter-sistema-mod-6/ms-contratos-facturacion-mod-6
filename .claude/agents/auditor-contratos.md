@@ -14,23 +14,25 @@ microservicio publica y consume los que indica su `docs/DESIGN.md` §9 y §21.
 
 Para cada evento que este microservicio publica o consume, compara:
 
-| Campo en el catálogo (§5) | Tipo | ¿En el record de contrato? | ¿En el DTO del endpoint? | ¿En el Command? |
+| Campo en el catálogo (§5) | Tipo | ¿En el record de `Application/IntegrationEvents/`? | ¿En el Command? |
 
 Reglas:
 - **Todo campo listado en el catálogo, incluidos los opcionales, debe existir** en el DTO del
-  consumidor. Un campo opcional que falta es un hallazgo de gravedad alta, no baja: el
+  consumidor (el record de `IntegrationEvents/Entrantes/`). Un campo opcional que falta es un hallazgo de gravedad alta, no baja: el
   payload real llega y se pierde silenciosamente.
 - Los objetos anidados se mantienen anidados. Aplanar un objeto del contrato (por ejemplo
   una constancia con sus coordenadas) rompe la deserialización del payload real.
-- **Un campo cuyo tipo es una enumeración de §8 se declara con ese enum**, no como `string`
-  (catálogo §5). Si el DESIGN.md declara una excepción razonada, entonces el `TryParse`
+- **Un campo cuyo tipo es una enumeración del catálogo se declara con ese enum**, no como `string`
+  (catálogo §5); las excepciones razonadas están en `docs/DESIGN.md` §19 (DV-2: `moneda`). Si el DESIGN.md declara una excepción razonada, entonces el `TryParse`
   con guarda es obligatorio: un `Enum.Parse` sin guarda es un hallazgo de gravedad alta.
-- Los nombres van en camelCase en el JSON. Comprueba que la serialización fije
-  `PropertyNamingPolicy = JsonNamingPolicy.CamelCase` además del `JsonStringEnumConverter`.
-- Las fechas de negocio de los eventos salen del `TimeProvider` en UTC-4 (`-04:00`, D7); ningún evento lee `DomainEvent.OccuredOn` (`docs/DESIGN.md` §9.3).
+- Los eventos que publica BC3 van en camelCase con enums como string: `JsonEventos.cs` usa
+  `JsonSerializerDefaults.Web` y `JsonStringEnumConverter`. Los entrantes conservan el estilo de su productor
+  (Python en snake_case) y `JsonEntrante.Leer` tolera los dos (M7, `docs/DESIGN.md` §9.3).
+- Las fechas de los eventos salen del `TimeProvider` (D7): los días de negocio de La Paz como `yyyy-MM-dd` y los
+  instantes de auditoría en UTC-4 (`-04:00`); ningún evento lee `DomainEvent.OccuredOn` (`docs/DESIGN.md` §9.3).
 - Los enums se comparan literal: `"EVALUACION"` no es `"Evaluacion"`. Si el handler compara
   sin normalizar, es un fallo silencioso: responde 200 y no hace nada.
-- La **clave de idempotencia efectiva** de este microservicio es la que declara su §9, no
-  necesariamente la que sugiera el catálogo. Comprueba que la tabla de procesados la use.
+- La idempotencia tiene dos capas: el inbox (`eventos_procesados`, por `message_id`) y la clave propia de cada
+  manejador que declara `docs/DESIGN.md` §9.3. Comprueba las dos.
 
 Devuelve solo la tabla y la lista de discrepancias, ordenadas por gravedad.
