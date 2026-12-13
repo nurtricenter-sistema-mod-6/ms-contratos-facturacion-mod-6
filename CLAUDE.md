@@ -152,7 +152,7 @@ G2: un contrato de integración cambia en el orden catálogo → productor → c
 - S6: `JWT_SECRET`, `JWT_ISSUER` y `JWT_AUDIENCE` son las mismas variables en todo el sistema.
 - S8: `FallbackPolicy` autenticada; solo `/health` es anónimo. Un token con más de un `rol` no tiene ninguno (403).
 
-**Descubrimiento y salud (H).** H1: registro en Consul con el nombre que usa el gateway. H2: `/health`
+**Descubrimiento y salud (H).** H1: registro en Consul con el nombre que usa el gateway (cada instancia lo comprueba periódicamente y lo rehace si Consul lo perdió, R-1). H2: `/health`
 comprueba la base y el broker y responde 200 o 503 con el formato único
 `{"estado":"DISPONIBLE"|"NO_DISPONIBLE","componentes":[{"nombre":"baseDeDatos",...},{"nombre":"broker",...}]}`.
 H3 (**DEBERÍA**): `X-Correlation-Id` de punta a punta. Se acepta si cumple `^[A-Za-z0-9._-]{1,64}$`; si falta o

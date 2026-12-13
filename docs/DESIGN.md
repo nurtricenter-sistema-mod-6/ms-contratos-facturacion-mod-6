@@ -1882,6 +1882,7 @@ Las claves se leen de `appsettings.json` / `appsettings.Development.json` y se s
 | `Jwt:Secret`, `Jwt:Issuer`, `Jwt:Audience` | `nurtricenter-secreto-compartido-2026`, `nurtricenter-gateway`, `nurtricenter-api` | S6: los mismos valores en todos los servicios. Sin `Jwt:Secret` el servicio no arranca |
 | `RabbitMq:HostName`, `Port`, `UserName`, `Password`, `Exchange`, `Cola` | `localhost`, `5672`, `guest`, `guest`, `nurtricenter.events`, `ms-contratos.eventos` | Broker (§21.1) |
 | `ServiceDiscovery:ServiceDiscoveryAddress`, `Host`, `Port`, `ServiceId` | `http://localhost:8500`, `localhost`, `5030`, `ms-contratos` | Registro en Consul (H1) |
+| `ServiceDiscovery:ReRegistroSegundos` | `10` | Cada cuánto `ServiceRegistration` comprueba su registro y lo rehace si Consul lo perdió (R-1, `MantenedorDeRegistro`) |
 | `Facturacion:PorcentajeImpuesto` | `13` | Tasa de RN-25 (C11) |
 | `Saga:TimeoutMinutos` | `10` | TIMEOUT de la saga de catering |
 | `Tareas:Habilitado`, `Tareas:IntervaloSegundos` | `true`, `60` | Proceso programado (§21.5) |
