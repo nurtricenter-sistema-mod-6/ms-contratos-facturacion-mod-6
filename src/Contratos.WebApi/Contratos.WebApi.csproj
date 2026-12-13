@@ -9,6 +9,9 @@
   <ItemGroup>
     <PackageReference Include="Consul" Version="1.7.14.9" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.14" />
+    <!-- Transitivo de JwtBearer (IdentityModel 8.x pide 10.0.2): se fija en la versión corregida de
+         GHSA-jhxf-6qff-p2jg (NU1903). Se quita cuando IdentityModel dependa de >= 10.0.16. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.12">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

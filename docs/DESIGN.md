@@ -1952,6 +1952,7 @@ Solo decisiones reales, cada una con la alternativa que se descartó y su coste.
 | Decisión | Qué implica aquí | Dónde se desarrolla |
 |---|---|---|
 | **MediatR pineado en 12.5.0** | Última versión bajo MIT; 13+ exige licencia y la avisa en cada `dotnet build`. `Joseco.DDD.Core` 1.0.2 depende de `MediatR.Contracts` 2.0.1, de la rama 12 | `Contratos.Application.csproj` |
+| **`Microsoft.Bcl.Cryptography` fijado en 10.0.16** | Es transitivo de `JwtBearer` (IdentityModel 8.x pide 10.0.2, vulnerable: GHSA-jhxf-6qff-p2jg, `NU1903`). La referencia directa sube la versión resuelta en la API y en los tests de integración; se quita cuando IdentityModel dependa de una versión corregida | `Contratos.WebApi.csproj` |
 | **Ningún evento de integración depende de `OccuredOn`** | El núcleo lo fija con `DateTime.Now` (hora local) y no se puede modificar; las fechas de los eventos salen del `TimeProvider` (D7) | §9.3 |
 | **Nunca `Parse`, siempre `TryParse`** | Ninguna conversión de texto a enum, número, `Guid` o fecha lanza una excepción nativa: la conversión fallida lanza `DomainException` con código de catálogo | §13.5 |
 | **El middleware traduce `ArgumentException` a 400 `VALOR_INVALIDO`** | Red de seguridad para el `ArgumentException` que lanza `Entity(Guid.Empty)` desde el núcleo, que no se puede modificar | §13.5 |
