@@ -17,7 +17,7 @@ Gestiona el catálogo de servicios, contrata en nombre del paciente, factura y c
 | Este `CLAUDE.md`, §5 | Las reglas comunes del sistema (G, A, D, M, S, H, K) que aplican aquí | `docs/DESIGN.md` en lo transversal |
 | `docs/DESIGN.md` | La especificación del servicio, en 21 secciones: modelo, invariantes (§6), eventos (§9, §21), errores (§13), persistencia (§14), decisiones (§18) y desviaciones (§19) | el código del servicio |
 | `.claude/rules/` | Reglas de las capas Domain y Infrastructure | — |
-| `INCOHERENCIAS.md` (raíz del monorepo) | Registro global de contradicciones de todos los servicios. **Solo existe desde la primera** (lo crea `/incoherencia`) | — |
+| `INCOHERENCIAS.md` (raíz del repo `nurtricenter-sistema-mod-6`) | Registro global de contradicciones de todos los servicios. **Solo existe desde la primera** (lo crea `/incoherencia`) | — |
 
 - Los contratos campo a campo de los eventos son los del **catálogo de eventos del sistema** (§5 y §5.1);
   `docs/DESIGN.md` §9 y §21 dicen qué hace BC3 con cada uno. Un contrato de integración cambia primero en
@@ -240,7 +240,7 @@ Si dos fuentes se contradicen (este `CLAUDE.md`, `docs/DESIGN.md`, el catálogo 
 1. No la resuelvas por tu cuenta ni elijas la opción que te parezca mejor.
 2. No escribas código que dependa del punto en disputa. Si podés avanzar con otra parte, seguí y dejalo aislado.
 3. Registrala con `/incoherencia <descripción>`: agrega la entrada `INC-<n>` con estado `ABIERTA` en
-   el `INCOHERENCIAS.md` global de la raíz del monorepo `api-integracion` (fuera del monorepo, el de la raíz de este repositorio), y crea el archivo con su plantilla si es la primera.
+   el `INCOHERENCIAS.md` global del repositorio de sistema `nurtricenter-sistema-mod-6` (clonado al lado de este: `../nurtricenter-sistema-mod-6/INCOHERENCIAS.md`), y crea el archivo con su plantilla si es la primera.
 4. Empezá la respuesta con `⚠ INC-<n>`, con las opciones y tu recomendación.
 5. Solo el usuario decide. Cuando decida, se anota su decisión en la entrada y pasa a `RESUELTA`.
 

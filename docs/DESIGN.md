@@ -1411,7 +1411,7 @@ El rasgo `Capa=Unit` solo lo llevan algunas clases: `ContratoSagaTests` en Domai
 | Qué no se prueba | Riesgo aceptado |
 |---|---|
 | **Concurrencia real sobre C3** | Dos contrataciones simultáneas de catering para el mismo paciente. El índice único filtrado es la defensa; ningún test lanza dos transacciones a la vez |
-| **Broker y Consul reales** | Los flujos de integración no levantan RabbitMQ ni Consul (§21.6). La prueba de punta a punta del sistema es `pruebas/flujo-e2e.ps1` del repositorio del API Gateway |
+| **Broker y Consul reales** | Los flujos de integración no levantan RabbitMQ ni Consul (§21.6). La prueba de punta a punta del sistema es `pruebas/flujo-e2e.ps1` del repositorio de sistema `nurtricenter-sistema-mod-6` |
 | **El relay del outbox contra un RabbitMQ real** | Se prueban la escritura del outbox (F10), el ciclo del relay con un publicador falso (F11) y el inbox (F4), no la publicación con *publisher confirms*: el proyecto de integración no levanta un broker |
 | **`correlation_id` en el mensaje AMQP real** (H3) | F11 prueba que el relay entrega a `IPublicadorOutbox` el id de la fila; que `RabbitMqPublicador` lo ponga en `properties.CorrelationId` y que `ConsumidorEventosIntegracion` lo lea de `BasicProperties` no se prueba sin broker (lo cubre `flujo-e2e.ps1` del gateway). Tampoco se prueba el formato de los logs (`IncludeScopes`) |
 
@@ -1493,8 +1493,8 @@ En Docker el compose las toma del `.env` (S6, R-8; plantilla en `.env.example`, 
 Los comandos (compilar, ejecutar, tests, migración nueva, Docker) están en `CLAUDE.md` §2 y el arranque paso a paso en `README.md` §8. Detalles que importan al diseño:
 
 - `dotnet run --project src/Contratos.WebApi` → `http://localhost:5030/swagger`: necesita PostgreSQL en `localhost:5432` (Development) y, sin RabbitMQ, `/health` responde 503.
-- `docker compose up -d --build` levanta PostgreSQL (puerto host 5435) y la API (puerto host 5030, `ASPNETCORE_ENVIRONMENT=Production`, migraciones al arrancar). Requiere antes la infraestructura común (Consul, RabbitMQ y gateway, red `nurtricenter_net`) del repositorio del API Gateway; el sistema completo es `ms-api-gateway/docker-compose.sistema.yml`.
-- Demostración: colección Postman `NUR-TRICENTER-Defensa` y `pruebas/flujo-e2e.ps1`, ambas en el repositorio del API Gateway.
+- `docker compose up -d --build` levanta PostgreSQL (puerto host 5435) y la API (puerto host 5030, `ASPNETCORE_ENVIRONMENT=Production`, migraciones al arrancar). Requiere antes la infraestructura común (Consul, RabbitMQ y gateway, red `nurtricenter_net`) del repositorio del API Gateway; el sistema completo es `docker-compose.sistema.yml` del repo `nurtricenter-sistema-mod-6`.
+- Demostración: colección Postman `NUR-TRICENTER-Defensa` y `pruebas/flujo-e2e.ps1`, ambas en el repositorio de sistema `nurtricenter-sistema-mod-6`.
 - La solución es `Contratos.slnx`: 4 proyectos en `src/` y 3 en `tests/` (§15.4).
 
 ---
