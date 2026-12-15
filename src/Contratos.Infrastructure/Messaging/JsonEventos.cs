@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Contratos.Infrastructure.Messaging;
@@ -9,8 +9,8 @@ namespace Contratos.Infrastructure.Messaging;
 /// </summary>
 public static class JsonEventos
 {
-    public static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() },
-    };
+	public static readonly JsonSerializerOptions Opciones = new(JsonSerializerDefaults.Web)
+	{
+		Converters = { new JsonStringEnumConverter() },
+	};
 }

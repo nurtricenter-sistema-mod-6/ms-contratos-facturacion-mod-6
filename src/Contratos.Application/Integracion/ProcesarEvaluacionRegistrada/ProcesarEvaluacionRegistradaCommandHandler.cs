@@ -14,54 +14,54 @@ namespace Contratos.Application.Integracion.ProcesarEvaluacionRegistrada;
 // del catering -> catálogo. C7 y C10 no producen error: "no hacer nada"
 // responde 200.
 public sealed class ProcesarEvaluacionRegistradaCommandHandler(
-    IControlAdicionalRepository controlAdicionalRepository,
-    IContratoRepository contratoRepository,
-    IServicioCatalogoRepository servicioCatalogoRepository,
-    IFacturaRepository facturaRepository,
-    FacturacionOptions facturacionOptions,
-    IUnitOfWork unitOfWork,
-    TimeProvider reloj) : IRequestHandler<ProcesarEvaluacionRegistradaCommand>
+	IControlAdicionalRepository controlAdicionalRepository,
+	IContratoRepository contratoRepository,
+	IServicioCatalogoRepository servicioCatalogoRepository,
+	IFacturaRepository facturaRepository,
+	FacturacionOptions facturacionOptions,
+	IUnitOfWork unitOfWork,
+	TimeProvider reloj) : IRequestHandler<ProcesarEvaluacionRegistradaCommand>
 {
-    public async Task Handle(ProcesarEvaluacionRegistradaCommand request, CancellationToken cancellationToken)
-    {
-        var evaluacionId = EvaluacionId.From(request.EvaluacionId);
+	public async Task Handle(ProcesarEvaluacionRegistradaCommand request, CancellationToken cancellationToken)
+	{
+		var evaluacionId = EvaluacionId.From(request.EvaluacionId);
 
-        // C10: si el duplicado se detectara al final, el reproceso dependería
-        // de que la vigencia no hubiera cambiado entre las dos entregas.
-        if (await controlAdicionalRepository.ExistePorEvaluacionAsync(evaluacionId))
-            return;
+		// C10: si el duplicado se detectara al final, el reproceso dependería
+		// de que la vigencia no hubiera cambiado entre las dos entregas.
+		if (await controlAdicionalRepository.ExistePorEvaluacionAsync(evaluacionId))
+			return;
 
-        // C7, primera condición: solo CONTROL cobra. Comparar con == contra el
-        // literal haría que "Control" no generara cobro (DESIGN.md §5.5).
-        if (!string.Equals(request.Tipo, "CONTROL", StringComparison.OrdinalIgnoreCase))
-            return;
+		// C7, primera condición: solo CONTROL cobra. Comparar con == contra el
+		// literal haría que "Control" no generara cobro (DESIGN.md §5.5).
+		if (!string.Equals(request.Tipo, "CONTROL", StringComparison.OrdinalIgnoreCase))
+			return;
 
-        var pacienteId = PacienteId.From(request.PacienteId);
+		var pacienteId = PacienteId.From(request.PacienteId);
 
-        // C7, segunda condición (RN-06): lectura binaria, no un contador.
-        if (await contratoRepository.TieneCateringVigenteEnAsync(pacienteId, request.Fecha))
-            return;
+		// C7, segunda condición (RN-06): lectura binaria, no un contador.
+		if (await contratoRepository.TieneCateringVigenteEnAsync(pacienteId, request.Fecha))
+			return;
 
-        var servicioCatalogo = await servicioCatalogoRepository.GetByTipoAsync(TipoServicio.EVALUACION)
-            ?? throw new DomainException(CatalogoErrors.CatalogoMalConfigurado());
+		var servicioCatalogo = await servicioCatalogoRepository.GetByTipoAsync(TipoServicio.EVALUACION)
+			?? throw new DomainException(CatalogoErrors.CatalogoMalConfigurado());
 
-        var cobro = servicioCatalogo.PrecioVigente.Clonar();
-        var controlId = ControlId.New();
-        var detalle = new DetalleLinea(servicioCatalogo.Nombre, 1, cobro);
+		var cobro = servicioCatalogo.PrecioVigente.Clonar();
+		var controlId = ControlId.New();
+		var detalle = new DetalleLinea(servicioCatalogo.Nombre, 1, cobro);
 
-        var factura = Factura.Emitir(
-            pacienteId,
-            OrigenFactura.CONTROL_ADICIONAL,
-            controlId.Value,
-            [detalle],
-            facturacionOptions.PorcentajeImpuesto,
-            ZonaNegocio.Hoy(reloj));
+		var factura = Factura.Emitir(
+			pacienteId,
+			OrigenFactura.CONTROL_ADICIONAL,
+			controlId.Value,
+			[detalle],
+			facturacionOptions.PorcentajeImpuesto,
+			ZonaNegocio.Hoy(reloj));
 
-        var control = ControlAdicional.Generar(controlId, pacienteId, evaluacionId, request.Fecha, cobro, factura.FacturaId);
+		var control = ControlAdicional.Generar(controlId, pacienteId, evaluacionId, request.Fecha, cobro, factura.FacturaId);
 
-        await facturaRepository.AddAsync(factura);
-        await controlAdicionalRepository.AddAsync(control);
+		await facturaRepository.AddAsync(factura);
+		await controlAdicionalRepository.AddAsync(control);
 
-        await unitOfWork.CommitAsync(cancellationToken);
-    }
+		await unitOfWork.CommitAsync(cancellationToken);
+	}
 }

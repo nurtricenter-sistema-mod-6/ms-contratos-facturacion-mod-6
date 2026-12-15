@@ -9,53 +9,53 @@ namespace Contratos.Application.Tests.Controles;
 
 public class RegistrarPagoControlCommandHandlerTests
 {
-    private static (ControlAdicional Control, Factura Factura) CrearControlYFactura()
-    {
-        var pacienteId = PacienteId.From(Guid.NewGuid());
-        var controlId = ControlId.New();
-        var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
+	private static (ControlAdicional Control, Factura Factura) CrearControlYFactura()
+	{
+		var pacienteId = PacienteId.From(Guid.NewGuid());
+		var controlId = ControlId.New();
+		var hoy = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        var factura = Factura.Emitir(
-            pacienteId,
-            OrigenFactura.CONTROL_ADICIONAL,
-            controlId.Value,
-            [new DetalleLinea("Evaluación corporal y consulta", 1, Money.Crear(150m, "BOB"))],
-            13m, new DateOnly(2026, 1, 1));
+		var factura = Factura.Emitir(
+			pacienteId,
+			OrigenFactura.CONTROL_ADICIONAL,
+			controlId.Value,
+			[new DetalleLinea("Evaluación corporal y consulta", 1, Money.Crear(150m, "BOB"))],
+			13m, new DateOnly(2026, 1, 1));
 
-        var control = ControlAdicional.Generar(
-            controlId, pacienteId, EvaluacionId.From(Guid.NewGuid()), hoy, Money.Crear(150m, "BOB"), factura.FacturaId);
+		var control = ControlAdicional.Generar(
+			controlId, pacienteId, EvaluacionId.From(Guid.NewGuid()), hoy, Money.Crear(150m, "BOB"), factura.FacturaId);
 
-        return (control, factura);
-    }
+		return (control, factura);
+	}
 
-    [Fact]
-    public async Task Handle_HappyPath_MarcaControlYFacturaComoPagados()
-    {
-        var (control, factura) = CrearControlYFactura();
-        var controles = new FakeControlAdicionalRepository();
-        var facturas = new FakeFacturaRepository();
-        controles.Agregar(control);
-        facturas.Agregar(factura);
-        var unitOfWork = new FakeUnitOfWork();
-        var handler = new RegistrarPagoControlCommandHandler(controles, facturas, unitOfWork);
+	[Fact]
+	public async Task Handle_HappyPath_MarcaControlYFacturaComoPagados()
+	{
+		var (control, factura) = CrearControlYFactura();
+		var controles = new FakeControlAdicionalRepository();
+		var facturas = new FakeFacturaRepository();
+		controles.Agregar(control);
+		facturas.Agregar(factura);
+		var unitOfWork = new FakeUnitOfWork();
+		var handler = new RegistrarPagoControlCommandHandler(controles, facturas, unitOfWork);
 
-        await handler.Handle(new RegistrarPagoControlCommand(control.Id), CancellationToken.None);
+		await handler.Handle(new RegistrarPagoControlCommand(control.Id), CancellationToken.None);
 
-        Assert.True(control.Pagado);
-        Assert.Equal(EstadoFactura.PAGADA, factura.Estado);
-        Assert.Equal(1, unitOfWork.Commits);
-    }
+		Assert.True(control.Pagado);
+		Assert.Equal(EstadoFactura.PAGADA, factura.Estado);
+		Assert.Equal(1, unitOfWork.Commits);
+	}
 
-    [Fact]
-    public async Task Handle_ControlInexistente_FallaConControlNoEncontrado()
-    {
-        var handler = new RegistrarPagoControlCommandHandler(
-            new FakeControlAdicionalRepository(), new FakeFacturaRepository(), new FakeUnitOfWork());
+	[Fact]
+	public async Task Handle_ControlInexistente_FallaConControlNoEncontrado()
+	{
+		var handler = new RegistrarPagoControlCommandHandler(
+			new FakeControlAdicionalRepository(), new FakeFacturaRepository(), new FakeUnitOfWork());
 
-        var ex = await Assert.ThrowsAsync<DomainException>(() =>
-            handler.Handle(new RegistrarPagoControlCommand(Guid.NewGuid()), CancellationToken.None));
+		var ex = await Assert.ThrowsAsync<DomainException>(() =>
+			handler.Handle(new RegistrarPagoControlCommand(Guid.NewGuid()), CancellationToken.None));
 
-        Assert.Equal("CONTROL_NO_ENCONTRADO", ex.Error.Code);
-        Assert.Equal(ErrorType.NotFound, ex.Error.Type);
-    }
+		Assert.Equal("CONTROL_NO_ENCONTRADO", ex.Error.Code);
+		Assert.Equal(ErrorType.NotFound, ex.Error.Type);
+	}
 }

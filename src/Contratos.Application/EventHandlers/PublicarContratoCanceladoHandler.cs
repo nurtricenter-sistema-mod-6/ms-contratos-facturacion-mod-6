@@ -1,4 +1,4 @@
-using Contratos.Application.Configuration;
+﻿using Contratos.Application.Configuration;
 using Contratos.Application.Errors;
 using Contratos.Application.IntegrationEvents.Salientes;
 using Contratos.Application.Ports;
@@ -12,23 +12,23 @@ namespace Contratos.Application.EventHandlers;
 // mismo DbContext (UnitOfWork despacha antes de SaveChanges), así que leerlo
 // del repositorio no va a la base y devuelve el estado ya cancelado.
 public sealed class PublicarContratoCanceladoHandler(
-    IContratoRepository contratoRepository,
-    IIntegrationEventPublisher integrationEventPublisher,
-    TimeProvider reloj) : INotificationHandler<ContratoCancelado>
+	IContratoRepository contratoRepository,
+	IIntegrationEventPublisher integrationEventPublisher,
+	TimeProvider reloj) : INotificationHandler<ContratoCancelado>
 {
-    public async Task Handle(ContratoCancelado notification, CancellationToken cancellationToken)
-    {
-        var contrato = await contratoRepository.GetByIdAsync(notification.ContratoId.Value)
-            ?? throw new DomainException(ContratosErrors.ContratoNoEncontrado());
+	public async Task Handle(ContratoCancelado notification, CancellationToken cancellationToken)
+	{
+		var contrato = await contratoRepository.GetByIdAsync(notification.ContratoId.Value)
+			?? throw new DomainException(ContratosErrors.ContratoNoEncontrado());
 
-        var evento = new ContratoCanceladoIntegrationEvent(
-            notification.ContratoId.Value,
-            contrato.PacienteId.Value,
-            contrato.Servicio.Tipo,
-            notification.FacturaId.Value,
-            ZonaNegocio.Hoy(reloj),
-            null);
+		var evento = new ContratoCanceladoIntegrationEvent(
+			notification.ContratoId.Value,
+			contrato.PacienteId.Value,
+			contrato.Servicio.Tipo,
+			notification.FacturaId.Value,
+			ZonaNegocio.Hoy(reloj),
+			null);
 
-        await integrationEventPublisher.PublishAsync(evento, cancellationToken);
-    }
+		await integrationEventPublisher.PublishAsync(evento, cancellationToken);
+	}
 }

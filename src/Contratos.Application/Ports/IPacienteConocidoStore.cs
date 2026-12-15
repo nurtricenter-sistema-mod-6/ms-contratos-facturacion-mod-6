@@ -7,7 +7,7 @@ namespace Contratos.Application.Ports;
 // eventos de dominio y el ChangeTracker no le aporta nada (DESIGN.md §9.4 y §14.5).
 public interface IPacienteConocidoStore
 {
-    public Task<PacienteConocido?> GetByIdAsync(PacienteId pacienteId);
-    public Task UpsertAsync(PacienteConocido paciente);
-    public Task SaveChangesAsync();
+	public Task<PacienteConocido?> GetByIdAsync(PacienteId pacienteId);
+	public Task UpsertAsync(PacienteConocido paciente);
+	public Task SaveChangesAsync();
 }

@@ -5,7 +5,7 @@
 // "¿es de tipo CONTROL?" — DESIGN.md §5.5/§5.6, excepción documentada a la
 // regla general de enums del catálogo de eventos (§5).
 public sealed record EvaluacionRegistradaIntegrationEvent(
-    Guid PacienteId,
-    Guid EvaluacionId,
-    DateOnly Fecha,
-    string Tipo);
+	Guid PacienteId,
+	Guid EvaluacionId,
+	DateOnly Fecha,
+	string Tipo);

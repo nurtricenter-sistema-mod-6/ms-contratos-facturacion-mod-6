@@ -1,4 +1,4 @@
-using Contratos.Domain.Shared;
+﻿using Contratos.Domain.Shared;
 
 namespace Contratos.Application.IntegrationEvents.Salientes;
 
@@ -7,9 +7,9 @@ namespace Contratos.Application.IntegrationEvents.Salientes;
 // consumidores los necesitan (ms-catering cancela el calendario, ms-plan-nutricional
 // revoca el asesoramiento).
 public sealed record ContratoCanceladoIntegrationEvent(
-    Guid ContratoId,
-    Guid PacienteId,
-    TipoServicio TipoServicio,
-    Guid FacturaId,
-    DateOnly FechaCancelacion,
-    string? Motivo);
+	Guid ContratoId,
+	Guid PacienteId,
+	TipoServicio TipoServicio,
+	Guid FacturaId,
+	DateOnly FechaCancelacion,
+	string? Motivo);

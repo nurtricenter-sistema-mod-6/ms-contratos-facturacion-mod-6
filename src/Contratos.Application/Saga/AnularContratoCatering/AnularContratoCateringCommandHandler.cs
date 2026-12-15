@@ -1,4 +1,4 @@
-using Contratos.Application.Ports;
+﻿using Contratos.Application.Ports;
 using Contratos.Domain.Shared;
 using Joseco.DDD.Core.Abstractions;
 using MediatR;
@@ -11,17 +11,17 @@ namespace Contratos.Application.Saga.AnularContratoCatering;
 // Idempotente (M6): un contrato desconocido o que ya no está pendiente no
 // tiene efecto.
 public sealed class AnularContratoCateringCommandHandler(
-    IContratoRepository contratoRepository,
-    IUnitOfWork unitOfWork) : IRequestHandler<AnularContratoCateringCommand>
+	IContratoRepository contratoRepository,
+	IUnitOfWork unitOfWork) : IRequestHandler<AnularContratoCateringCommand>
 {
-    public async Task Handle(AnularContratoCateringCommand request, CancellationToken cancellationToken)
-    {
-        var contrato = await contratoRepository.GetByIdAsync(request.ContratoId);
-        if (contrato is null || contrato.Estado != EstadoContrato.PENDIENTE_CONFIRMACION)
-            return;
+	public async Task Handle(AnularContratoCateringCommand request, CancellationToken cancellationToken)
+	{
+		var contrato = await contratoRepository.GetByIdAsync(request.ContratoId);
+		if (contrato is null || contrato.Estado != EstadoContrato.PENDIENTE_CONFIRMACION)
+			return;
 
-        contrato.Anular(request.Motivo, request.Descripcion);
+		contrato.Anular(request.Motivo, request.Descripcion);
 
-        await unitOfWork.CommitAsync(cancellationToken);
-    }
+		await unitOfWork.CommitAsync(cancellationToken);
+	}
 }

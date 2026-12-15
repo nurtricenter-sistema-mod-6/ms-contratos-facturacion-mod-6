@@ -4,5 +4,5 @@
 // evento en el outbox en la misma transacción que el agregado (M4, DESIGN.md §21).
 public interface IIntegrationEventPublisher
 {
-    public Task PublishAsync<TEvent>(TEvent evento, CancellationToken ct = default) where TEvent : class;
+	public Task PublishAsync<TEvent>(TEvent evento, CancellationToken ct = default) where TEvent : class;
 }

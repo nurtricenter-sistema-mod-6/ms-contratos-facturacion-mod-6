@@ -4,36 +4,36 @@
 // (RN-01b); `detalle` se deserializa completo, con sus tres niveles, y se
 // descarta — tipado y no como JsonElement opaco (DESIGN.md §9.2).
 public sealed record PlanAlimenticioAsignadoIntegrationEvent(
-    Guid PlanId,
-    Guid PacienteId,
-    DateOnly FechaInicio,
-    int DuracionDias,
-    IReadOnlyList<DiaDetalle> Detalle);
+	Guid PlanId,
+	Guid PacienteId,
+	DateOnly FechaInicio,
+	int DuracionDias,
+	IReadOnlyList<DiaDetalle> Detalle);
 
 // `dia` es una fecha absoluta, no un número relativo al inicio del plan.
 public sealed record DiaDetalle(
-    DateOnly Dia,
-    IReadOnlyList<TiempoDetalle> Tiempos);
+	DateOnly Dia,
+	IReadOnlyList<TiempoDetalle> Tiempos);
 
 public sealed record TiempoDetalle(
-    TipoComida Tipo,
-    int Orden,
-    IReadOnlyList<RecetaDetalle> Recetas);
+	TipoComida Tipo,
+	int Orden,
+	IReadOnlyList<RecetaDetalle> Recetas);
 
 public sealed record RecetaDetalle(
-    Guid RecetaId,
-    string NombreReceta,
-    decimal Cantidad,
-    string Unidad);
+	Guid RecetaId,
+	string NombreReceta,
+	decimal Cantidad,
+	string Unidad);
 
 // Vocabulario de BC2 (catálogo de eventos §5); se declara aquí, no en Domain, porque
 // BC3 no modela nada más de ese vocabulario: el detalle se descarta completo.
 public enum TipoComida
 {
-    DESAYUNO,
-    MEDIA_MANANA,
-    ALMUERZO,
-    MERIENDA,
-    CENA,
-    EXTRA
+	DESAYUNO,
+	MEDIA_MANANA,
+	ALMUERZO,
+	MERIENDA,
+	CENA,
+	EXTRA
 }

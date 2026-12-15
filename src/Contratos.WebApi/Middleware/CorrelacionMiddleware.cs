@@ -1,4 +1,4 @@
-using Contratos.Infrastructure.Correlacion;
+﻿using Contratos.Infrastructure.Correlacion;
 
 namespace Contratos.WebApi.Middleware;
 
@@ -7,18 +7,18 @@ namespace Contratos.WebApi.Middleware;
 // respuesta, también en las de error que escriben los middlewares de más adentro.
 public sealed class CorrelacionMiddleware(RequestDelegate next, ILogger<CorrelacionMiddleware> logger)
 {
-    public async Task InvokeAsync(HttpContext context)
-    {
-        var id = ContextoDeCorrelacion.ValidoONuevo(context.Request.Headers[ContextoDeCorrelacion.Cabecera].ToString());
+	public async Task InvokeAsync(HttpContext context)
+	{
+		var id = ContextoDeCorrelacion.ValidoONuevo(context.Request.Headers[ContextoDeCorrelacion.Cabecera].ToString());
 
-        context.Response.OnStarting(() =>
-        {
-            context.Response.Headers[ContextoDeCorrelacion.Cabecera] = id;
-            return Task.CompletedTask;
-        });
+		context.Response.OnStarting(() =>
+		{
+			context.Response.Headers[ContextoDeCorrelacion.Cabecera] = id;
+			return Task.CompletedTask;
+		});
 
-        using var contexto = ContextoDeCorrelacion.Establecer(id);
-        using var scopeDeLog = logger.BeginScope("CorrelationId:{CorrelationId}", id);
-        await next(context);
-    }
+		using var contexto = ContextoDeCorrelacion.Establecer(id);
+		using var scopeDeLog = logger.BeginScope("CorrelationId:{CorrelationId}", id);
+		await next(context);
+	}
 }

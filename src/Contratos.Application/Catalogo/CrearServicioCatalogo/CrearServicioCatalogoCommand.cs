@@ -4,7 +4,7 @@ using MediatR;
 namespace Contratos.Application.Catalogo.CrearServicioCatalogo;
 
 public sealed record CrearServicioCatalogoCommand(
-    TipoServicio Tipo,
-    string Nombre,
-    decimal Precio,
-    string Moneda) : IRequest<Guid>;
+	TipoServicio Tipo,
+	string Nombre,
+	decimal Precio,
+	string Moneda) : IRequest<Guid>;

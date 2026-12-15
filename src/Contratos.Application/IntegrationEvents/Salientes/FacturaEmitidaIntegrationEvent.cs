@@ -6,10 +6,10 @@ namespace Contratos.Application.IntegrationEvents.Salientes;
 // subtotal; `moneda` viaja como string, excepción documentada al resto de
 // enums del contrato.
 public sealed record FacturaEmitidaIntegrationEvent(
-    Guid FacturaId,
-    Guid PacienteId,
-    OrigenFactura Origen,
-    Guid ReferenciaId,
-    decimal Monto,
-    string Moneda,
-    DateOnly Fecha);
+	Guid FacturaId,
+	Guid PacienteId,
+	OrigenFactura Origen,
+	Guid ReferenciaId,
+	decimal Monto,
+	string Moneda,
+	DateOnly Fecha);

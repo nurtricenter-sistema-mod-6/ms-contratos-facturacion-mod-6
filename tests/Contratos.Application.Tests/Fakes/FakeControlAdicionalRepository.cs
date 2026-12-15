@@ -6,21 +6,21 @@ namespace Contratos.Application.Tests.Fakes;
 
 public sealed class FakeControlAdicionalRepository : IControlAdicionalRepository
 {
-    private readonly Dictionary<Guid, ControlAdicional> _controles = [];
+	private readonly Dictionary<Guid, ControlAdicional> _controles = [];
 
-    public IReadOnlyCollection<ControlAdicional> Controles => _controles.Values.ToList();
+	public IReadOnlyCollection<ControlAdicional> Controles => _controles.Values.ToList();
 
-    public void Agregar(ControlAdicional control) => _controles[control.Id] = control;
+	public void Agregar(ControlAdicional control) => _controles[control.Id] = control;
 
-    public Task<ControlAdicional?> GetByIdAsync(Guid id, bool readOnly = false) =>
-        Task.FromResult(_controles.GetValueOrDefault(id));
+	public Task<ControlAdicional?> GetByIdAsync(Guid id, bool readOnly = false) =>
+		Task.FromResult(_controles.GetValueOrDefault(id));
 
-    public Task AddAsync(ControlAdicional entity)
-    {
-        _controles[entity.Id] = entity;
-        return Task.CompletedTask;
-    }
+	public Task AddAsync(ControlAdicional entity)
+	{
+		_controles[entity.Id] = entity;
+		return Task.CompletedTask;
+	}
 
-    public Task<bool> ExistePorEvaluacionAsync(EvaluacionId evaluacionId) =>
-        Task.FromResult(_controles.Values.Any(c => c.EvaluacionId == evaluacionId));
+	public Task<bool> ExistePorEvaluacionAsync(EvaluacionId evaluacionId) =>
+		Task.FromResult(_controles.Values.Any(c => c.EvaluacionId == evaluacionId));
 }

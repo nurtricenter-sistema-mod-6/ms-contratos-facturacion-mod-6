@@ -6,6 +6,6 @@ namespace Contratos.Application.Integracion.ProcesarPacienteRegistrado;
 // los tres campos que Application usa de PacienteRegistradoIntegrationEvent
 // (contacto se recibe y se descarta antes de llegar aquí).
 public sealed record ProcesarPacienteRegistradoCommand(
-    Guid PacienteId,
-    string Nombre,
-    string NroIdentificacion) : IRequest;
+	Guid PacienteId,
+	string Nombre,
+	string NroIdentificacion) : IRequest;

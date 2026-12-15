@@ -1,4 +1,4 @@
-using Contratos.Application.IntegrationEvents.Entrantes;
+﻿using Contratos.Application.IntegrationEvents.Entrantes;
 using Contratos.Application.Ports;
 using Contratos.Application.Saga.ConfirmarContratoCatering;
 using MediatR;
@@ -12,15 +12,15 @@ namespace Contratos.Application.Integracion.Manejadores;
 // contrato (M3).
 public sealed class CalendarioCreadoManejador(ISender sender) : IManejadorEventoIntegracion
 {
-    public string RoutingKey => "calendario.creado";
+	public string RoutingKey => "calendario.creado";
 
-    public Task ManejarAsync(string payloadJson, CancellationToken ct)
-    {
-        var evento = JsonEntrante.Leer<CalendarioCreadoIntegrationEvent>(payloadJson);
-        if (evento.ContratoId is null)
-            return Task.CompletedTask;
+	public Task ManejarAsync(string payloadJson, CancellationToken ct)
+	{
+		var evento = JsonEntrante.Leer<CalendarioCreadoIntegrationEvent>(payloadJson);
+		if (evento.ContratoId is null)
+			return Task.CompletedTask;
 
-        var contratoId = JsonEntrante.Requerido(evento.ContratoId, "contrato_id");
-        return sender.Send(new ConfirmarContratoCateringCommand(contratoId), ct);
-    }
+		var contratoId = JsonEntrante.Requerido(evento.ContratoId, "contrato_id");
+		return sender.Send(new ConfirmarContratoCateringCommand(contratoId), ct);
+	}
 }

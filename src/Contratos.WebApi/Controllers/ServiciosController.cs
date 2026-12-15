@@ -15,37 +15,37 @@ namespace Contratos.WebApi.Controllers;
 [Route("api/servicios")]
 public sealed class ServiciosController(ISender sender) : ControllerBase
 {
-    [HttpPost]
-    [Authorize(Roles = "admin")]
-    public async Task<IActionResult> Crear([FromBody] CrearServicioCatalogoCommand command, CancellationToken ct)
-    {
-        var servicioId = await sender.Send(command, ct);
-        return Ok(await sender.Send(new GetServicioByIdQuery(servicioId), ct));
-    }
+	[HttpPost]
+	[Authorize(Roles = "admin")]
+	public async Task<IActionResult> Crear([FromBody] CrearServicioCatalogoCommand command, CancellationToken ct)
+	{
+		var servicioId = await sender.Send(command, ct);
+		return Ok(await sender.Send(new GetServicioByIdQuery(servicioId), ct));
+	}
 
-    [HttpGet]
-    public async Task<IActionResult> Listar([FromQuery] bool? activos, CancellationToken ct)
-    {
-        var servicios = await sender.Send(new GetServiciosQuery(activos), ct);
-        return Ok(servicios);
-    }
+	[HttpGet]
+	public async Task<IActionResult> Listar([FromQuery] bool? activos, CancellationToken ct)
+	{
+		var servicios = await sender.Send(new GetServiciosQuery(activos), ct);
+		return Ok(servicios);
+	}
 
-    [HttpPut("{id}/precio")]
-    [Authorize(Roles = "admin")]
-    public async Task<IActionResult> ActualizarPrecio(Guid id, [FromBody] ActualizarPrecioBody body, CancellationToken ct)
-    {
-        await sender.Send(new ActualizarPrecioCommand(id, body.Precio, body.Moneda), ct);
-        return Ok(await sender.Send(new GetServicioByIdQuery(id), ct));
-    }
+	[HttpPut("{id}/precio")]
+	[Authorize(Roles = "admin")]
+	public async Task<IActionResult> ActualizarPrecio(Guid id, [FromBody] ActualizarPrecioBody body, CancellationToken ct)
+	{
+		await sender.Send(new ActualizarPrecioCommand(id, body.Precio, body.Moneda), ct);
+		return Ok(await sender.Send(new GetServicioByIdQuery(id), ct));
+	}
 
-    // Desactiva, no borra — es idempotente (§11.1). A5: devuelve el servicio inactivo.
-    [HttpDelete("{id}")]
-    [Authorize(Roles = "admin")]
-    public async Task<IActionResult> Desactivar(Guid id, CancellationToken ct)
-    {
-        await sender.Send(new DesactivarServicioCommand(id), ct);
-        return Ok(await sender.Send(new GetServicioByIdQuery(id), ct));
-    }
+	// Desactiva, no borra — es idempotente (§11.1). A5: devuelve el servicio inactivo.
+	[HttpDelete("{id}")]
+	[Authorize(Roles = "admin")]
+	public async Task<IActionResult> Desactivar(Guid id, CancellationToken ct)
+	{
+		await sender.Send(new DesactivarServicioCommand(id), ct);
+		return Ok(await sender.Send(new GetServicioByIdQuery(id), ct));
+	}
 }
 
 public sealed record ActualizarPrecioBody(decimal Precio, string Moneda);

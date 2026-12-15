@@ -1,4 +1,4 @@
-using Contratos.Application.Integracion.ProcesarEvaluacionRegistrada;
+﻿using Contratos.Application.Integracion.ProcesarEvaluacionRegistrada;
 using Contratos.Application.IntegrationEvents.Entrantes;
 using Contratos.Application.Ports;
 using MediatR;
@@ -9,14 +9,14 @@ namespace Contratos.Application.Integracion.Manejadores;
 // no tiene catering vigente, se genera y factura un control adicional (RN-06).
 public sealed class EvaluacionRegistradaManejador(ISender sender) : IManejadorEventoIntegracion
 {
-    public string RoutingKey => "evaluacion.registrada";
+	public string RoutingKey => "evaluacion.registrada";
 
-    public Task ManejarAsync(string payloadJson, CancellationToken ct)
-    {
-        var evento = JsonEntrante.Leer<EvaluacionRegistradaIntegrationEvent>(payloadJson);
-        // M3: un id ausente o vacío incumple el contrato y va directo a la DLQ.
-        var pacienteId = JsonEntrante.Requerido(evento.PacienteId, "pacienteId");
-        var evaluacionId = JsonEntrante.Requerido(evento.EvaluacionId, "evaluacionId");
-        return sender.Send(new ProcesarEvaluacionRegistradaCommand(pacienteId, evaluacionId, evento.Fecha, evento.Tipo), ct);
-    }
+	public Task ManejarAsync(string payloadJson, CancellationToken ct)
+	{
+		var evento = JsonEntrante.Leer<EvaluacionRegistradaIntegrationEvent>(payloadJson);
+		// M3: un id ausente o vacío incumple el contrato y va directo a la DLQ.
+		var pacienteId = JsonEntrante.Requerido(evento.PacienteId, "pacienteId");
+		var evaluacionId = JsonEntrante.Requerido(evento.EvaluacionId, "evaluacionId");
+		return sender.Send(new ProcesarEvaluacionRegistradaCommand(pacienteId, evaluacionId, evento.Fecha, evento.Tipo), ct);
+	}
 }

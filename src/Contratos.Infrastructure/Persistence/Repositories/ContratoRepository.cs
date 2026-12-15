@@ -8,68 +8,68 @@ namespace Contratos.Infrastructure.Persistence.Repositories;
 
 public sealed class ContratoRepository(ContratosDbContext dbContext) : IContratoRepository
 {
-    public async Task<Contrato?> GetByIdAsync(Guid id, bool readOnly = false)
-    {
-        var contratoId = ContratoId.From(id);
-        var query = dbContext.Contratos.AsQueryable();
-        if (readOnly)
-            query = query.AsNoTracking();
+	public async Task<Contrato?> GetByIdAsync(Guid id, bool readOnly = false)
+	{
+		var contratoId = ContratoId.From(id);
+		var query = dbContext.Contratos.AsQueryable();
+		if (readOnly)
+			query = query.AsNoTracking();
 
-        return await query.FirstOrDefaultAsync(c => c.ContratoId == contratoId);
-    }
+		return await query.FirstOrDefaultAsync(c => c.ContratoId == contratoId);
+	}
 
-    public async Task AddAsync(Contrato entity) => await dbContext.Contratos.AddAsync(entity);
+	public async Task AddAsync(Contrato entity) => await dbContext.Contratos.AddAsync(entity);
 
-    // C3 (RN-19): un contrato de catering activo o pendiente de confirmación
-    // cuya vigencia solape con la fecha dada.
-    public async Task<bool> ExisteCateringActivoParaPacienteAsync(PacienteId pacienteId, DateOnly fecha)
-    {
-        return await dbContext.Contratos
-            .AsNoTracking()
-            .AnyAsync(c => c.PacienteId == pacienteId
-                && c.Servicio.Tipo == TipoServicio.CATERING
-                && (c.Estado == EstadoContrato.ACTIVO || c.Estado == EstadoContrato.PENDIENTE_CONFIRMACION)
-                && c.Vigencia.FechaInicio <= fecha
-                && c.Vigencia.FechaFin >= fecha);
-    }
+	// C3 (RN-19): un contrato de catering activo o pendiente de confirmación
+	// cuya vigencia solape con la fecha dada.
+	public async Task<bool> ExisteCateringActivoParaPacienteAsync(PacienteId pacienteId, DateOnly fecha)
+	{
+		return await dbContext.Contratos
+			.AsNoTracking()
+			.AnyAsync(c => c.PacienteId == pacienteId
+				&& c.Servicio.Tipo == TipoServicio.CATERING
+				&& (c.Estado == EstadoContrato.ACTIVO || c.Estado == EstadoContrato.PENDIENTE_CONFIRMACION)
+				&& c.Vigencia.FechaInicio <= fecha
+				&& c.Vigencia.FechaFin >= fecha);
+	}
 
-    // C7, segunda condición (RN-06): lectura binaria, no un contador.
-    public async Task<bool> TieneCateringVigenteEnAsync(PacienteId pacienteId, DateOnly fecha)
-    {
-        return await dbContext.Contratos
-            .AsNoTracking()
-            .AnyAsync(c => c.PacienteId == pacienteId
-                && c.Servicio.Tipo == TipoServicio.CATERING
-                && c.Estado == EstadoContrato.ACTIVO
-                && c.Vigencia.FechaInicio <= fecha
-                && c.Vigencia.FechaFin >= fecha);
-    }
+	// C7, segunda condición (RN-06): lectura binaria, no un contador.
+	public async Task<bool> TieneCateringVigenteEnAsync(PacienteId pacienteId, DateOnly fecha)
+	{
+		return await dbContext.Contratos
+			.AsNoTracking()
+			.AnyAsync(c => c.PacienteId == pacienteId
+				&& c.Servicio.Tipo == TipoServicio.CATERING
+				&& c.Estado == EstadoContrato.ACTIVO
+				&& c.Vigencia.FechaInicio <= fecha
+				&& c.Vigencia.FechaFin >= fecha);
+	}
 
-    // C12 (RN-20): cierre perezoso antes de recontratar.
-    public async Task<IReadOnlyCollection<Contrato>> GetActivosVencidosDePacienteYTipoAsync(
-        PacienteId pacienteId, TipoServicio tipo, DateOnly hoy)
-    {
-        return await dbContext.Contratos
-            .Where(c => c.PacienteId == pacienteId
-                && c.Servicio.Tipo == tipo
-                && c.Estado == EstadoContrato.ACTIVO
-                && c.Vigencia.FechaFin < hoy)
-            .ToListAsync();
-    }
+	// C12 (RN-20): cierre perezoso antes de recontratar.
+	public async Task<IReadOnlyCollection<Contrato>> GetActivosVencidosDePacienteYTipoAsync(
+		PacienteId pacienteId, TipoServicio tipo, DateOnly hoy)
+	{
+		return await dbContext.Contratos
+			.Where(c => c.PacienteId == pacienteId
+				&& c.Servicio.Tipo == tipo
+				&& c.Estado == EstadoContrato.ACTIVO
+				&& c.Vigencia.FechaFin < hoy)
+			.ToListAsync();
+	}
 
-    // C12: el proceso diario completa todos los ACTIVO vencidos.
-    public async Task<IReadOnlyCollection<Contrato>> GetActivosVencidosAsync(DateOnly hoy)
-    {
-        return await dbContext.Contratos
-            .Where(c => c.Estado == EstadoContrato.ACTIVO && c.Vigencia.FechaFin < hoy)
-            .ToListAsync();
-    }
+	// C12: el proceso diario completa todos los ACTIVO vencidos.
+	public async Task<IReadOnlyCollection<Contrato>> GetActivosVencidosAsync(DateOnly hoy)
+	{
+		return await dbContext.Contratos
+			.Where(c => c.Estado == EstadoContrato.ACTIVO && c.Vigencia.FechaFin < hoy)
+			.ToListAsync();
+	}
 
-    // Pendientes sin respuesta de ms-catering dentro del plazo (TIMEOUT).
-    public async Task<IReadOnlyCollection<Contrato>> GetPendientesCreadosAntesDeAsync(DateTimeOffset limite)
-    {
-        return await dbContext.Contratos
-            .Where(c => c.Estado == EstadoContrato.PENDIENTE_CONFIRMACION && c.FechaCreacion < limite)
-            .ToListAsync();
-    }
+	// Pendientes sin respuesta de ms-catering dentro del plazo (TIMEOUT).
+	public async Task<IReadOnlyCollection<Contrato>> GetPendientesCreadosAntesDeAsync(DateTimeOffset limite)
+	{
+		return await dbContext.Contratos
+			.Where(c => c.Estado == EstadoContrato.PENDIENTE_CONFIRMACION && c.FechaCreacion < limite)
+			.ToListAsync();
+	}
 }

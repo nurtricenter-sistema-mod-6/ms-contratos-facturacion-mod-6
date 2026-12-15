@@ -11,38 +11,38 @@ using Microsoft.EntityFrameworkCore;
 namespace Contratos.Infrastructure.Persistence;
 
 public sealed class ContratosDbContext(DbContextOptions<ContratosDbContext> options, TimeProvider? reloj = null)
-    : DbContext(options)
+	: DbContext(options)
 {
-    // D7 y D8: el reloj inyectado; el diseño de migraciones no lo trae y usa el del sistema.
-    private readonly TimeProvider _reloj = reloj ?? TimeProvider.System;
+	// D7 y D8: el reloj inyectado; el diseño de migraciones no lo trae y usa el del sistema.
+	private readonly TimeProvider _reloj = reloj ?? TimeProvider.System;
 
-    public DbSet<ServicioCatalogo> ServiciosCatalogo => Set<ServicioCatalogo>();
-    public DbSet<Contrato> Contratos => Set<Contrato>();
-    public DbSet<Factura> Facturas => Set<Factura>();
-    public DbSet<ControlAdicional> ControlesAdicionales => Set<ControlAdicional>();
-    public DbSet<PacienteConocido> PacientesConocidos => Set<PacienteConocido>();
-    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
-    public DbSet<EventoProcesado> EventosProcesados => Set<EventoProcesado>();
+	public DbSet<ServicioCatalogo> ServiciosCatalogo => Set<ServicioCatalogo>();
+	public DbSet<Contrato> Contratos => Set<Contrato>();
+	public DbSet<Factura> Facturas => Set<Factura>();
+	public DbSet<ControlAdicional> ControlesAdicionales => Set<ControlAdicional>();
+	public DbSet<PacienteConocido> PacientesConocidos => Set<PacienteConocido>();
+	public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+	public DbSet<EventoProcesado> EventosProcesados => Set<EventoProcesado>();
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
-    {
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(ContratosDbContext).Assembly);
+	protected override void OnModelCreating(ModelBuilder modelBuilder)
+	{
+		modelBuilder.ApplyConfigurationsFromAssembly(typeof(ContratosDbContext).Assembly);
 
-        // Joseco.DDD.Core §2.2: DomainEvents es ICollection<DomainEvent> en Entity;
-        // si no se ignora aquí, EF intenta mapear el tipo base y la migración sale
-        // con una tabla que nadie pidió.
-        modelBuilder.Ignore<DomainEvent>();
-    }
+		// Joseco.DDD.Core §2.2: DomainEvents es ICollection<DomainEvent> en Entity;
+		// si no se ignora aquí, EF intenta mapear el tipo base y la migración sale
+		// con una tabla que nadie pidió.
+		modelBuilder.Ignore<DomainEvent>();
+	}
 
-    public override int SaveChanges(bool acceptAllChangesOnSuccess)
-    {
-        Auditoria.Aplicar(ChangeTracker, _reloj);
-        return base.SaveChanges(acceptAllChangesOnSuccess);
-    }
+	public override int SaveChanges(bool acceptAllChangesOnSuccess)
+	{
+		Auditoria.Aplicar(ChangeTracker, _reloj);
+		return base.SaveChanges(acceptAllChangesOnSuccess);
+	}
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
-    {
-        Auditoria.Aplicar(ChangeTracker, _reloj);
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
-    }
+	public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+	{
+		Auditoria.Aplicar(ChangeTracker, _reloj);
+		return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+	}
 }

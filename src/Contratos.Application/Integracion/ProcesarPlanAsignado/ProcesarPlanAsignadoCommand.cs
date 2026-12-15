@@ -6,7 +6,7 @@ namespace Contratos.Application.Integracion.ProcesarPlanAsignado;
 // "reprocesan el mismo plan" de "llegó un plan distinto". `detalle` se
 // recibe y se descarta antes de llegar aquí.
 public sealed record ProcesarPlanAsignadoCommand(
-    Guid PacienteId,
-    Guid PlanId,
-    DateOnly FechaInicio,
-    int DuracionDias) : IRequest;
+	Guid PacienteId,
+	Guid PlanId,
+	DateOnly FechaInicio,
+	int DuracionDias) : IRequest;

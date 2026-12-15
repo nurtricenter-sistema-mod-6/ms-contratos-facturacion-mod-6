@@ -8,12 +8,12 @@ namespace Contratos.Application.Queries;
 public sealed record GetServiciosQuery(bool? SoloActivos) : IRequest<IReadOnlyCollection<ServicioDto>>;
 
 public sealed record ServicioDto(
-    Guid ServicioId,
-    TipoServicio Tipo,
-    string Nombre,
-    decimal Precio,
-    string Moneda,
-    bool Activo,
-    // D8: en UTC-4 (America/La_Paz), con desplazamiento -04:00.
-    DateTimeOffset FechaCreacion,
-    DateTimeOffset FechaModificacion);
+	Guid ServicioId,
+	TipoServicio Tipo,
+	string Nombre,
+	decimal Precio,
+	string Moneda,
+	bool Activo,
+	// D8: en UTC-4 (America/La_Paz), con desplazamiento -04:00.
+	DateTimeOffset FechaCreacion,
+	DateTimeOffset FechaModificacion);

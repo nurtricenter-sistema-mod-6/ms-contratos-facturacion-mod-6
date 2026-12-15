@@ -2,37 +2,37 @@
 
 public enum TipoServicio
 {
-    EVALUACION,
-    ASESORAMIENTO,
-    CATERING
+	EVALUACION,
+	ASESORAMIENTO,
+	CATERING
 }
 
 public enum EstadoContrato
 {
-    ACTIVO,
-    COMPLETADO,
-    CANCELADO,
-    // Contrato de catering a la espera del calendario (saga).
-    PENDIENTE_CONFIRMACION,
-    // Compensación: el calendario se rechazó o nunca respondió.
-    ANULADO
+	ACTIVO,
+	COMPLETADO,
+	CANCELADO,
+	// Contrato de catering a la espera del calendario (saga).
+	PENDIENTE_CONFIRMACION,
+	// Compensación: el calendario se rechazó o nunca respondió.
+	ANULADO
 }
 
 public enum MotivoAnulacion
 {
-    CALENDARIO_RECHAZADO,
-    TIMEOUT
+	CALENDARIO_RECHAZADO,
+	TIMEOUT
 }
 
 public enum EstadoFactura
 {
-    EMITIDA,
-    PAGADA,
-    ANULADA
+	EMITIDA,
+	PAGADA,
+	ANULADA
 }
 
 public enum OrigenFactura
 {
-    CONTRATACION,
-    CONTROL_ADICIONAL
+	CONTRATACION,
+	CONTROL_ADICIONAL
 }
