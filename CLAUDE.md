@@ -34,7 +34,15 @@ dotnet test --filter Capa=Integracion         # requiere Docker (Testcontainers)
 dotnet run --project src/Contratos.WebApi     # http://localhost:5030/swagger
 dotnet ef migrations add <Nombre> --project src/Contratos.Infrastructure --startup-project src/Contratos.WebApi
 docker compose up -d --build                  # contratos_db y contratos_api; necesita la red nurtricenter_net
+npm install                                   # una vez por clon: instala los git hooks (Husky)
+dotnet format Contratos.slnx                  # aplica el .editorconfig (tabs, LF)
 ```
+
+- **Formato:** tabs y LF (`.editorconfig` y `.gitattributes`). `IDE0055` es error y `EnforceCodeStyleInBuild`
+  (`Directory.Build.props`) lo aplica en `dotnet build`: una línea indentada con espacios rompe el build.
+- **Git hooks (`.husky/`):** `pre-commit` formatea los `.cs` del stage (lint-staged) y corre los tests de
+  unit y de contrato (todo menos `Contratos.IntegrationTests`); `commit-msg` valida Conventional Commits
+  (commitlint); `pre-push` compila en Release y repite esos tests. No se saltan con `--no-verify`.
 
 La infraestructura común (Consul, RabbitMQ y gateway, red `nurtricenter_net`) la levanta el repositorio del
 API Gateway. Las migraciones se aplican al arrancar en Development, o con `Database:MigrarAlArrancar`.
@@ -257,4 +265,5 @@ registra las candidatas que el usuario confirma.
 | `hooks/chequeos-reglas.ps1` | Después de Edit/Write | Avisa, sin bloquear, de violaciones fáciles de reconocer: reloj real en Domain/Application (D7), `Parse` (D2), 201/204/422 (A5). Con `-Todos` revisa el repositorio entero |
 | `hooks/cierre-de-turno.ps1` | `Stop` | Formatea, compila, corre los tests y recuerda las incoherencias abiertas |
 | Skills | Cuando se piden | `/incoherencia`, `/verificar-coherencia`, `/defensa` |
+| `.husky/` (git, no Claude) | `pre-commit`, `commit-msg`, `pre-push` | Formato y tests antes del commit, Conventional Commits, build Release antes del push (§2) |
 | Agentes | Cuando se piden | `auditor-coherencia`, `auditor-contratos`, `revisor-ddd`, `verificador-invariantes` (solo lectura) |

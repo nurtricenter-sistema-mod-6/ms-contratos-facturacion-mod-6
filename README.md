@@ -197,7 +197,7 @@ RabbitMQ, el API Gateway y la red externa `nurtricenter_net`) la levanta el repo
 (`docker compose up -d --build` allí, o el sistema completo con `scripts/levantar.ps1` del repo `nurtricenter-sistema-mod-6`).
 
 **1. Secretos (`.env`, S6).** Nada se versiona ni tiene valor por defecto: sin `.env` el compose no arranca.
-Para el sistema completo, `pwsh -File scripts/generar-env.ps1` del repo `nurtricenter-sistema-mod-6` escribe un `.env` Ãºnico con estas mismas variables. A mano:
+Para el sistema completo, `pwsh -File scripts/generar-env.ps1` del repo `nurtricenter-sistema-mod-6` escribe un `.env` único con estas mismas variables. A mano:
 
 ```bash
 cp .env.example .env
@@ -245,6 +245,20 @@ dotnet test                              # todo
 `JWT_SECRET`, `RABBITMQ_USER`, `RABBITMQ_PASSWORD` y `CONTRATOS_DB_PASSWORD` (los mismos nombres del `.env`); `JWT_ISSUER` y
 `JWT_AUDIENCE` pueden ser variables comunes. Qué cubre cada proyecto de test (Domain, Application, Integración con los
 flujos F4–F12) está en [DESIGN §15](docs/DESIGN.md#15-plan-de-pruebas) y [§21.6](docs/DESIGN.md#216-flujos-de-integración-probados-testscontratosintegrationtests).
+
+### Calidad: formato y git hooks
+
+- **Editor:** al abrir el repo, VS Code recomienda C# Dev Kit, SonarQube for IDE (SonarLint) y EditorConfig
+  (`.vscode/extensions.json`); `.vscode/settings.json` formatea al guardar.
+- **Formato:** tabs y LF, definidos en `.editorconfig` y `.gitattributes`. `dotnet build` falla con `IDE0055` si
+  un `.cs` no cumple; se corrige con `dotnet format Contratos.slnx`.
+- **Hooks** (Husky, se instalan con `npm install`; requieren Node ≥ 20):
+
+  | Hook | Hace | Bloquea si… |
+  |---|---|---|
+  | `pre-commit` | `dotnet format` sobre los `.cs` del stage (lint-staged) y tests de unit y de contrato | un test falla |
+  | `commit-msg` | commitlint (Conventional Commits) | el mensaje no es `tipo(alcance): resumen` |
+  | `pre-push` | `dotnet build -c Release` y los mismos tests | no compila o un test falla |
 
 ### Demo
 
