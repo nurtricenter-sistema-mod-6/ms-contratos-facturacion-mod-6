@@ -1,4 +1,4 @@
-using Contratos.Application.Configuration;
+﻿using Contratos.Application.Configuration;
 using Contratos.Application.Tests.Fakes;
 
 namespace Contratos.Application.Tests.Configuration;
@@ -7,22 +7,22 @@ namespace Contratos.Application.Tests.Configuration;
 [Trait("Capa", "Unit")]
 public class ZonaNegocioTests
 {
-    [Fact]
-    public void Hoy_A_Las0330Utc_EsElDiaAnteriorEnLaPaz()
-    {
-        var reloj = new RelojFijo(new DateTimeOffset(2026, 3, 11, 3, 30, 0, TimeSpan.Zero));
+	[Fact]
+	public void Hoy_A_Las0330Utc_EsElDiaAnteriorEnLaPaz()
+	{
+		var reloj = new RelojFijo(new DateTimeOffset(2026, 3, 11, 3, 30, 0, TimeSpan.Zero));
 
-        Assert.Equal(new DateOnly(2026, 3, 10), ZonaNegocio.Hoy(reloj));
-    }
+		Assert.Equal(new DateOnly(2026, 3, 10), ZonaNegocio.Hoy(reloj));
+	}
 
-    [Fact]
-    public void Ahora_DevuelveElInstanteConDesplazamientoMenosCuatro()
-    {
-        var reloj = new RelojFijo(new DateTimeOffset(2026, 7, 1, 16, 0, 0, TimeSpan.Zero));
+	[Fact]
+	public void Ahora_DevuelveElInstanteConDesplazamientoMenosCuatro()
+	{
+		var reloj = new RelojFijo(new DateTimeOffset(2026, 7, 1, 16, 0, 0, TimeSpan.Zero));
 
-        var ahora = ZonaNegocio.Ahora(reloj);
+		var ahora = ZonaNegocio.Ahora(reloj);
 
-        Assert.Equal(TimeSpan.FromHours(-4), ahora.Offset);
-        Assert.Equal(new DateTimeOffset(2026, 7, 1, 12, 0, 0, TimeSpan.FromHours(-4)), ahora);
-    }
+		Assert.Equal(TimeSpan.FromHours(-4), ahora.Offset);
+		Assert.Equal(new DateTimeOffset(2026, 7, 1, 12, 0, 0, TimeSpan.FromHours(-4)), ahora);
+	}
 }

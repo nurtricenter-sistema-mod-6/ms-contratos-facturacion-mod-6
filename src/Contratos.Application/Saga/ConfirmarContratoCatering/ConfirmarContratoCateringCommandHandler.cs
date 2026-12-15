@@ -1,4 +1,4 @@
-using Contratos.Application.Configuration;
+﻿using Contratos.Application.Configuration;
 using Contratos.Application.Ports;
 using Contratos.Domain.Facturas;
 using Contratos.Domain.Shared;
@@ -15,32 +15,32 @@ namespace Contratos.Application.Saga.ConfirmarContratoCatering;
 // efecto. Si el TIMEOUT ganó la carrera, ms-catering ya recibió contrato.anulado
 // y descarta el calendario.
 public sealed class ConfirmarContratoCateringCommandHandler(
-    IContratoRepository contratoRepository,
-    IFacturaRepository facturaRepository,
-    FacturacionOptions facturacionOptions,
-    IUnitOfWork unitOfWork,
-    TimeProvider reloj) : IRequestHandler<ConfirmarContratoCateringCommand>
+	IContratoRepository contratoRepository,
+	IFacturaRepository facturaRepository,
+	FacturacionOptions facturacionOptions,
+	IUnitOfWork unitOfWork,
+	TimeProvider reloj) : IRequestHandler<ConfirmarContratoCateringCommand>
 {
-    public async Task Handle(ConfirmarContratoCateringCommand request, CancellationToken cancellationToken)
-    {
-        var contrato = await contratoRepository.GetByIdAsync(request.ContratoId);
-        if (contrato is null || contrato.Estado != EstadoContrato.PENDIENTE_CONFIRMACION)
-            return;
+	public async Task Handle(ConfirmarContratoCateringCommand request, CancellationToken cancellationToken)
+	{
+		var contrato = await contratoRepository.GetByIdAsync(request.ContratoId);
+		if (contrato is null || contrato.Estado != EstadoContrato.PENDIENTE_CONFIRMACION)
+			return;
 
-        var servicio = contrato.Servicio;
-        var factura = Factura.Emitir(
-            contrato.PacienteId,
-            OrigenFactura.CONTRATACION,
-            contrato.ContratoId.Value,
-            [new DetalleLinea(servicio.Nombre, 1, servicio.Precio)],
-            facturacionOptions.PorcentajeImpuesto,
-            ZonaNegocio.Hoy(reloj));
+		var servicio = contrato.Servicio;
+		var factura = Factura.Emitir(
+			contrato.PacienteId,
+			OrigenFactura.CONTRATACION,
+			contrato.ContratoId.Value,
+			[new DetalleLinea(servicio.Nombre, 1, servicio.Precio)],
+			facturacionOptions.PorcentajeImpuesto,
+			ZonaNegocio.Hoy(reloj));
 
-        contrato.Confirmar(factura.FacturaId);
+		contrato.Confirmar(factura.FacturaId);
 
-        await facturaRepository.AddAsync(factura);
+		await facturaRepository.AddAsync(factura);
 
-        // C5: un solo commit publica FacturaEmitida y ContratoConfirmado.
-        await unitOfWork.CommitAsync(cancellationToken);
-    }
+		// C5: un solo commit publica FacturaEmitida y ContratoConfirmado.
+		await unitOfWork.CommitAsync(cancellationToken);
+	}
 }

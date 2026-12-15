@@ -1,4 +1,4 @@
-namespace Contratos.Infrastructure.Messaging;
+﻿namespace Contratos.Infrastructure.Messaging;
 
 /// <summary>
 /// Lo que el relay del outbox necesita del broker. AsegurarConexion separa "el broker no está"
@@ -6,8 +6,8 @@ namespace Contratos.Infrastructure.Messaging;
 /// </summary>
 public interface IPublicadorOutbox
 {
-    void AsegurarConexion();
+	public void AsegurarConexion();
 
-    Task PublishRawAsync(
-        string routingKey, string jsonPayload, string messageId, string correlationId, CancellationToken cancellationToken = default);
+	public Task PublishRawAsync(
+		string routingKey, string jsonPayload, string messageId, string correlationId, CancellationToken cancellationToken = default);
 }

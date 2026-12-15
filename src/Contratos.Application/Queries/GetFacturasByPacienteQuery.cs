@@ -9,15 +9,15 @@ namespace Contratos.Application.Queries;
 public sealed record GetFacturasByPacienteQuery(Guid PacienteId) : IRequest<IReadOnlyCollection<FacturaDto>>;
 
 public sealed record FacturaDto(
-    Guid FacturaId,
-    OrigenFactura Origen,
-    Guid ReferenciaId,
-    DateOnly Fecha,
-    decimal Subtotal,
-    decimal Impuesto,
-    decimal Total,
-    string Moneda,
-    EstadoFactura Estado,
-    // D8: en UTC-4 (America/La_Paz), con desplazamiento -04:00.
-    DateTimeOffset FechaCreacion,
-    DateTimeOffset FechaModificacion);
+	Guid FacturaId,
+	OrigenFactura Origen,
+	Guid ReferenciaId,
+	DateOnly Fecha,
+	decimal Subtotal,
+	decimal Impuesto,
+	decimal Total,
+	string Moneda,
+	EstadoFactura Estado,
+	// D8: en UTC-4 (America/La_Paz), con desplazamiento -04:00.
+	DateTimeOffset FechaCreacion,
+	DateTimeOffset FechaModificacion);

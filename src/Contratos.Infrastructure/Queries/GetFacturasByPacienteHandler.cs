@@ -8,46 +8,46 @@ using Microsoft.EntityFrameworkCore;
 namespace Contratos.Infrastructure.Queries;
 
 public sealed class GetFacturasByPacienteHandler(ContratosDbContext dbContext)
-    : IRequestHandler<GetFacturasByPacienteQuery, IReadOnlyCollection<FacturaDto>>
+	: IRequestHandler<GetFacturasByPacienteQuery, IReadOnlyCollection<FacturaDto>>
 {
-    public async Task<IReadOnlyCollection<FacturaDto>> Handle(GetFacturasByPacienteQuery request, CancellationToken cancellationToken)
-    {
-        var pacienteId = PacienteId.From(request.PacienteId);
+	public async Task<IReadOnlyCollection<FacturaDto>> Handle(GetFacturasByPacienteQuery request, CancellationToken cancellationToken)
+	{
+		var pacienteId = PacienteId.From(request.PacienteId);
 
-        // DESIGN.md §14: se proyecta el id tipado completo, no ".Value",
-        // dentro de la expresión traducida a SQL; el Guid se extrae después.
-        var proyectados = await dbContext.Facturas
-            .AsNoTracking()
-            .Where(f => f.PacienteId == pacienteId)
-            .Select(f => new
-            {
-                f.FacturaId,
-                f.Origen,
-                f.ReferenciaId,
-                f.Fecha,
-                SubtotalMonto = f.Subtotal.Monto,
-                ImpuestoMonto = f.Impuesto.Monto,
-                TotalMonto = f.Total.Monto,
-                TotalMoneda = f.Total.Moneda,
-                f.Estado,
-                f.FechaCreacion,
-                f.FechaModificacion
-            })
-            .ToListAsync(cancellationToken);
+		// DESIGN.md §14: se proyecta el id tipado completo, no ".Value",
+		// dentro de la expresión traducida a SQL; el Guid se extrae después.
+		var proyectados = await dbContext.Facturas
+			.AsNoTracking()
+			.Where(f => f.PacienteId == pacienteId)
+			.Select(f => new
+			{
+				f.FacturaId,
+				f.Origen,
+				f.ReferenciaId,
+				f.Fecha,
+				SubtotalMonto = f.Subtotal.Monto,
+				ImpuestoMonto = f.Impuesto.Monto,
+				TotalMonto = f.Total.Monto,
+				TotalMoneda = f.Total.Moneda,
+				f.Estado,
+				f.FechaCreacion,
+				f.FechaModificacion
+			})
+			.ToListAsync(cancellationToken);
 
-        return proyectados
-            .Select(f => new FacturaDto(
-                f.FacturaId.Value,
-                f.Origen,
-                f.ReferenciaId,
-                f.Fecha,
-                f.SubtotalMonto,
-                f.ImpuestoMonto,
-                f.TotalMonto,
-                f.TotalMoneda,
-                f.Estado,
-                ZonaNegocio.EnZona(f.FechaCreacion),
-                ZonaNegocio.EnZona(f.FechaModificacion)))
-            .ToList();
-    }
+		return proyectados
+			.Select(f => new FacturaDto(
+				f.FacturaId.Value,
+				f.Origen,
+				f.ReferenciaId,
+				f.Fecha,
+				f.SubtotalMonto,
+				f.ImpuestoMonto,
+				f.TotalMonto,
+				f.TotalMoneda,
+				f.Estado,
+				ZonaNegocio.EnZona(f.FechaCreacion),
+				ZonaNegocio.EnZona(f.FechaModificacion)))
+			.ToList();
+	}
 }

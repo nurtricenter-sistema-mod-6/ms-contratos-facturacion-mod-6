@@ -6,6 +6,6 @@ namespace Contratos.Application.Ports;
 
 public interface IServicioCatalogoRepository : IRepository<ServicioCatalogo>
 {
-    // C9, y resolución del cobro de un control adicional (C7).
-    public Task<ServicioCatalogo?> GetByTipoAsync(TipoServicio tipo);
+	// C9, y resolución del cobro de un control adicional (C7).
+	public Task<ServicioCatalogo?> GetByTipoAsync(TipoServicio tipo);
 }

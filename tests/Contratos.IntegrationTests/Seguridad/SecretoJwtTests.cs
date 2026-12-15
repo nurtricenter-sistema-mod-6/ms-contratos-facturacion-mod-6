@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Hosting;
+﻿using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Xunit;
 
@@ -9,30 +9,30 @@ namespace Contratos.IntegrationTests.Seguridad;
 [Trait("Capa", "Integracion")]
 public sealed class SecretoJwtTests
 {
-    private sealed class FabricaSinSecreto : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            // Production: no carga appsettings.Development.json (el único con un secreto, de desarrollo).
-            builder.UseEnvironment("Production");
-            builder.UseSetting("RabbitMq:Habilitado", "false");
-            builder.UseSetting("ServiceDiscovery:ServiceId", "");
-            builder.UseSetting("Database:MigrarAlArrancar", "false");
-            builder.UseSetting("ConnectionStrings:ContratosDatabase", "Host=127.0.0.1;Port=1;Database=no_existe;Username=x;Password=x;Timeout=2");
-        }
-    }
+	private sealed class FabricaSinSecreto : WebApplicationFactory<Program>
+	{
+		protected override void ConfigureWebHost(IWebHostBuilder builder)
+		{
+			// Production: no carga appsettings.Development.json (el único con un secreto, de desarrollo).
+			builder.UseEnvironment("Production");
+			builder.UseSetting("RabbitMq:Habilitado", "false");
+			builder.UseSetting("ServiceDiscovery:ServiceId", "");
+			builder.UseSetting("Database:MigrarAlArrancar", "false");
+			builder.UseSetting("ConnectionStrings:ContratosDatabase", "Host=127.0.0.1;Port=1;Database=no_existe;Username=x;Password=x;Timeout=2");
+		}
+	}
 
-    [Fact]
-    public void Sin_Jwt_Secret_el_servicio_no_arranca()
-    {
-        // Arrange
-        using var fabrica = new FabricaSinSecreto();
+	[Fact]
+	public void Sin_Jwt_Secret_el_servicio_no_arranca()
+	{
+		// Arrange
+		using var fabrica = new FabricaSinSecreto();
 
-        // Act
-        var error = Record.Exception(() => fabrica.Services);
+		// Act
+		var error = Record.Exception(() => fabrica.Services);
 
-        // Assert
-        Assert.NotNull(error);
-        Assert.Contains("Jwt:Secret", error!.ToString());
-    }
+		// Assert
+		Assert.NotNull(error);
+		Assert.Contains("Jwt:Secret", error!.ToString());
+	}
 }

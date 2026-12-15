@@ -5,39 +5,39 @@ namespace Contratos.Domain.Shared;
 
 public sealed class LineaFactura : Entity
 {
-    public LineaFacturaId LineaId { get; }
-    public string Concepto { get; }
-    public int Cantidad { get; }
-    public Money PrecioUnitario { get; }
+	public LineaFacturaId LineaId { get; }
+	public string Concepto { get; }
+	public int Cantidad { get; }
+	public Money PrecioUnitario { get; }
 
-    // D8: las fija la capa de persistencia, nunca un handler.
-    public DateTimeOffset FechaCreacion { get; private set; }
-    public DateTimeOffset FechaModificacion { get; private set; }
+	// D8: las fija la capa de persistencia, nunca un handler.
+	public DateTimeOffset FechaCreacion { get; private set; }
+	public DateTimeOffset FechaModificacion { get; private set; }
 
-    private LineaFactura()
-    {
-        Concepto = string.Empty;
-        PrecioUnitario = null!;
-        LineaId = null!;
-    } // EF Core
+	private LineaFactura()
+	{
+		Concepto = string.Empty;
+		PrecioUnitario = null!;
+		LineaId = null!;
+	} // EF Core
 
-    internal LineaFactura(LineaFacturaId lineaId, string concepto, int cantidad, Money precioUnitario)
-        : base(lineaId.Value)
-    {
-        // C19 (RN-25): el concepto es obligatorio.
-        if (string.IsNullOrWhiteSpace(concepto))
-            throw new DomainException(LineaFacturaErrors.ConceptoRequerido());
+	internal LineaFactura(LineaFacturaId lineaId, string concepto, int cantidad, Money precioUnitario)
+		: base(lineaId.Value)
+	{
+		// C19 (RN-25): el concepto es obligatorio.
+		if (string.IsNullOrWhiteSpace(concepto))
+			throw new DomainException(LineaFacturaErrors.ConceptoRequerido());
 
-        // C19 (RN-25): la cantidad es siempre positiva.
-        if (cantidad <= 0)
-            throw new DomainException(LineaFacturaErrors.CantidadInvalida());
+		// C19 (RN-25): la cantidad es siempre positiva.
+		if (cantidad <= 0)
+			throw new DomainException(LineaFacturaErrors.CantidadInvalida());
 
-        LineaId = lineaId;
-        Concepto = concepto;
-        Cantidad = cantidad;
-        PrecioUnitario = precioUnitario;
-    }
+		LineaId = lineaId;
+		Concepto = concepto;
+		Cantidad = cantidad;
+		PrecioUnitario = precioUnitario;
+	}
 
-    // C19 (RN-25): el subtotal se calcula, nunca se recibe ni se persiste.
-    public Money Subtotal => Money.Crear(PrecioUnitario.Monto * Cantidad, PrecioUnitario.Moneda);
+	// C19 (RN-25): el subtotal se calcula, nunca se recibe ni se persiste.
+	public Money Subtotal => Money.Crear(PrecioUnitario.Monto * Cantidad, PrecioUnitario.Moneda);
 }

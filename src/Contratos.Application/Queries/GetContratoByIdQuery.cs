@@ -14,14 +14,14 @@ public sealed record FacturaResumenDto(Guid FacturaId, EstadoFactura Estado, dec
 public sealed record PagoDto(DateOnly Fecha, decimal Monto, string Moneda, string Referencia);
 
 public sealed record ContratoDetalleDto(
-    Guid ContratoId,
-    Guid PacienteId,
-    ServicioContratadoDto Servicio,
-    VigenciaDto Vigencia,
-    EstadoContrato Estado,
-    // Es null mientras el contrato de catering está PENDIENTE_CONFIRMACION.
-    FacturaResumenDto? Factura,
-    PagoDto? Pago,
-    // D8: en UTC-4 (America/La_Paz), con desplazamiento -04:00.
-    DateTimeOffset FechaCreacion,
-    DateTimeOffset FechaModificacion);
+	Guid ContratoId,
+	Guid PacienteId,
+	ServicioContratadoDto Servicio,
+	VigenciaDto Vigencia,
+	EstadoContrato Estado,
+	// Es null mientras el contrato de catering está PENDIENTE_CONFIRMACION.
+	FacturaResumenDto? Factura,
+	PagoDto? Pago,
+	// D8: en UTC-4 (America/La_Paz), con desplazamiento -04:00.
+	DateTimeOffset FechaCreacion,
+	DateTimeOffset FechaModificacion);

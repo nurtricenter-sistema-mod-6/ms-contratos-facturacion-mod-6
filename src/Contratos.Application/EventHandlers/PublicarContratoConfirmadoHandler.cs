@@ -1,4 +1,4 @@
-using Contratos.Application.Configuration;
+﻿using Contratos.Application.Configuration;
 using Contratos.Application.IntegrationEvents.Salientes;
 using Contratos.Application.Ports;
 using Contratos.Domain.Contratos;
@@ -8,18 +8,18 @@ namespace Contratos.Application.EventHandlers;
 
 // Política de §8.2: traductora pura. La fecha se toma del reloj inyectado, en UTC-4 (D7).
 public sealed class PublicarContratoConfirmadoHandler(
-    IIntegrationEventPublisher integrationEventPublisher,
-    TimeProvider reloj) : INotificationHandler<ContratoConfirmado>
+	IIntegrationEventPublisher integrationEventPublisher,
+	TimeProvider reloj) : INotificationHandler<ContratoConfirmado>
 {
-    public Task Handle(ContratoConfirmado notification, CancellationToken cancellationToken)
-    {
-        var evento = new ContratoConfirmadoIntegrationEvent(
-            notification.ContratoId.Value,
-            notification.PacienteId.Value,
-            notification.TipoServicio,
-            notification.FacturaId.Value,
-            ZonaNegocio.Ahora(reloj));
+	public Task Handle(ContratoConfirmado notification, CancellationToken cancellationToken)
+	{
+		var evento = new ContratoConfirmadoIntegrationEvent(
+			notification.ContratoId.Value,
+			notification.PacienteId.Value,
+			notification.TipoServicio,
+			notification.FacturaId.Value,
+			ZonaNegocio.Ahora(reloj));
 
-        return integrationEventPublisher.PublishAsync(evento, cancellationToken);
-    }
+		return integrationEventPublisher.PublishAsync(evento, cancellationToken);
+	}
 }

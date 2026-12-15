@@ -6,143 +6,143 @@ namespace Contratos.Domain.Tests.Contratos;
 
 public class ContratoTests
 {
-    private static Contrato CrearContrato(TipoServicio tipo, DateOnly fechaInicio, int duracionDias)
-    {
-        var servicio = Servicio.Crear(tipo, "Catering mensual", Money.Crear(1000m, "BOB"));
-        var vigencia = Vigencia.Desde(fechaInicio, duracionDias);
+	private static Contrato CrearContrato(TipoServicio tipo, DateOnly fechaInicio, int duracionDias)
+	{
+		var servicio = Servicio.Crear(tipo, "Catering mensual", Money.Crear(1000m, "BOB"));
+		var vigencia = Vigencia.Desde(fechaInicio, duracionDias);
 
-        if (tipo != TipoServicio.CATERING)
-            return Contrato.Contratar(
-                ContratoId.New(), PacienteId.From(Guid.NewGuid()), servicio, vigencia, FacturaId.New(), new DateOnly(2026, 1, 1));
+		if (tipo != TipoServicio.CATERING)
+			return Contrato.Contratar(
+				ContratoId.New(), PacienteId.From(Guid.NewGuid()), servicio, vigencia, FacturaId.New(), new DateOnly(2026, 1, 1));
 
-        // El catering nace pendiente y se confirma con su factura.
-        var contrato = Contrato.ContratarCatering(
-            ContratoId.New(), PacienteId.From(Guid.NewGuid()), servicio, vigencia, new DateOnly(2026, 1, 1));
-        contrato.Confirmar(FacturaId.New());
-        return contrato;
-    }
+		// El catering nace pendiente y se confirma con su factura.
+		var contrato = Contrato.ContratarCatering(
+			ContratoId.New(), PacienteId.From(Guid.NewGuid()), servicio, vigencia, new DateOnly(2026, 1, 1));
+		contrato.Confirmar(FacturaId.New());
+		return contrato;
+	}
 
-    [Fact]
-    public void Completar_ConVigenciaVencida_PasaACompletado()
-    {
-        var inicio = new DateOnly(2026, 1, 1);
-        var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
+	[Fact]
+	public void Completar_ConVigenciaVencida_PasaACompletado()
+	{
+		var inicio = new DateOnly(2026, 1, 1);
+		var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
 
-        contrato.Completar(inicio.AddDays(15));
+		contrato.Completar(inicio.AddDays(15));
 
-        Assert.Equal(EstadoContrato.COMPLETADO, contrato.Estado);
-    }
+		Assert.Equal(EstadoContrato.COMPLETADO, contrato.Estado);
+	}
 
-    [Fact]
-    public void Completar_ConVigenciaEnCurso_FallaConNoCompletable()
-    {
-        var inicio = new DateOnly(2026, 1, 1);
-        var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
+	[Fact]
+	public void Completar_ConVigenciaEnCurso_FallaConNoCompletable()
+	{
+		var inicio = new DateOnly(2026, 1, 1);
+		var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
 
-        var ex = Assert.Throws<DomainException>(() => contrato.Completar(inicio.AddDays(5)));
+		var ex = Assert.Throws<DomainException>(() => contrato.Completar(inicio.AddDays(5)));
 
-        Assert.Equal("C12_CONTRATO_NO_COMPLETABLE", ex.Error.Code);
-        Assert.Equal(ErrorType.Conflict, ex.Error.Type);
-    }
+		Assert.Equal("C12_CONTRATO_NO_COMPLETABLE", ex.Error.Code);
+		Assert.Equal(ErrorType.Conflict, ex.Error.Type);
+	}
 
-    [Fact]
-    public void Completar_SobreContratoCancelado_FallaConNoCompletable()
-    {
-        var inicio = new DateOnly(2026, 1, 1);
-        var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
-        contrato.Cancelar();
+	[Fact]
+	public void Completar_SobreContratoCancelado_FallaConNoCompletable()
+	{
+		var inicio = new DateOnly(2026, 1, 1);
+		var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
+		contrato.Cancelar();
 
-        var ex = Assert.Throws<DomainException>(() => contrato.Completar(inicio.AddDays(30)));
+		var ex = Assert.Throws<DomainException>(() => contrato.Completar(inicio.AddDays(30)));
 
-        Assert.Equal("C12_CONTRATO_NO_COMPLETABLE", ex.Error.Code);
-        Assert.Equal(ErrorType.Conflict, ex.Error.Type);
-    }
+		Assert.Equal("C12_CONTRATO_NO_COMPLETABLE", ex.Error.Code);
+		Assert.Equal(ErrorType.Conflict, ex.Error.Type);
+	}
 
-    [Fact]
-    public void RegistrarPago_DosVeces_FallaConPagoYaRegistrado()
-    {
-        var contrato = CrearContrato(TipoServicio.EVALUACION, new DateOnly(2026, 1, 1), 1);
-        contrato.RegistrarPago(Pago.Crear(new DateOnly(2026, 1, 1), Money.Crear(226m, "BOB"), "REF-1"));
+	[Fact]
+	public void RegistrarPago_DosVeces_FallaConPagoYaRegistrado()
+	{
+		var contrato = CrearContrato(TipoServicio.EVALUACION, new DateOnly(2026, 1, 1), 1);
+		contrato.RegistrarPago(Pago.Crear(new DateOnly(2026, 1, 1), Money.Crear(226m, "BOB"), "REF-1"));
 
-        var ex = Assert.Throws<DomainException>(() =>
-            contrato.RegistrarPago(Pago.Crear(new DateOnly(2026, 1, 1), Money.Crear(226m, "BOB"), "REF-2")));
+		var ex = Assert.Throws<DomainException>(() =>
+			contrato.RegistrarPago(Pago.Crear(new DateOnly(2026, 1, 1), Money.Crear(226m, "BOB"), "REF-2")));
 
-        Assert.Equal("C13_PAGO_YA_REGISTRADO", ex.Error.Code);
-        Assert.Equal(ErrorType.Conflict, ex.Error.Type);
-    }
+		Assert.Equal("C13_PAGO_YA_REGISTRADO", ex.Error.Code);
+		Assert.Equal(ErrorType.Conflict, ex.Error.Type);
+	}
 
-    [Fact]
-    public void RegistrarPago_SobreContratoCancelado_FallaConEstadoInvalido()
-    {
-        var contrato = CrearContrato(TipoServicio.EVALUACION, new DateOnly(2026, 1, 1), 1);
-        contrato.Cancelar();
+	[Fact]
+	public void RegistrarPago_SobreContratoCancelado_FallaConEstadoInvalido()
+	{
+		var contrato = CrearContrato(TipoServicio.EVALUACION, new DateOnly(2026, 1, 1), 1);
+		contrato.Cancelar();
 
-        var ex = Assert.Throws<DomainException>(() =>
-            contrato.RegistrarPago(Pago.Crear(new DateOnly(2026, 1, 1), Money.Crear(226m, "BOB"), null)));
+		var ex = Assert.Throws<DomainException>(() =>
+			contrato.RegistrarPago(Pago.Crear(new DateOnly(2026, 1, 1), Money.Crear(226m, "BOB"), null)));
 
-        Assert.Equal("C14_CONTRATO_ESTADO_INVALIDO", ex.Error.Code);
-        Assert.Equal(ErrorType.Conflict, ex.Error.Type);
-    }
+		Assert.Equal("C14_CONTRATO_ESTADO_INVALIDO", ex.Error.Code);
+		Assert.Equal(ErrorType.Conflict, ex.Error.Type);
+	}
 
-    [Fact]
-    public void Cancelar_ContratoYaCancelado_FallaConNoCancelable()
-    {
-        var contrato = CrearContrato(TipoServicio.EVALUACION, new DateOnly(2026, 1, 1), 1);
-        contrato.Cancelar();
+	[Fact]
+	public void Cancelar_ContratoYaCancelado_FallaConNoCancelable()
+	{
+		var contrato = CrearContrato(TipoServicio.EVALUACION, new DateOnly(2026, 1, 1), 1);
+		contrato.Cancelar();
 
-        var ex = Assert.Throws<DomainException>(contrato.Cancelar);
+		var ex = Assert.Throws<DomainException>(contrato.Cancelar);
 
-        Assert.Equal("C14_CONTRATO_NO_CANCELABLE", ex.Error.Code);
-        Assert.Equal(ErrorType.Conflict, ex.Error.Type);
-    }
+		Assert.Equal("C14_CONTRATO_NO_CANCELABLE", ex.Error.Code);
+		Assert.Equal(ErrorType.Conflict, ex.Error.Type);
+	}
 
-    [Fact]
-    public void EstadoDerivado_DentroDeVigencia_DevuelveActivo()
-    {
-        var inicio = new DateOnly(2026, 1, 1);
-        var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
+	[Fact]
+	public void EstadoDerivado_DentroDeVigencia_DevuelveActivo()
+	{
+		var inicio = new DateOnly(2026, 1, 1);
+		var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
 
-        Assert.Equal(EstadoContrato.ACTIVO, contrato.EstadoDerivado(inicio.AddDays(5)));
-    }
+		Assert.Equal(EstadoContrato.ACTIVO, contrato.EstadoDerivado(inicio.AddDays(5)));
+	}
 
-    [Fact]
-    public void EstadoDerivado_ElDiaExactoDeFechaFin_DevuelveActivo()
-    {
-        var inicio = new DateOnly(2026, 1, 1);
-        var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
+	[Fact]
+	public void EstadoDerivado_ElDiaExactoDeFechaFin_DevuelveActivo()
+	{
+		var inicio = new DateOnly(2026, 1, 1);
+		var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
 
-        Assert.Equal(EstadoContrato.ACTIVO, contrato.EstadoDerivado(inicio.AddDays(14)));
-    }
+		Assert.Equal(EstadoContrato.ACTIVO, contrato.EstadoDerivado(inicio.AddDays(14)));
+	}
 
-    [Fact]
-    public void EstadoDerivado_ElDiaSiguienteAFechaFin_DevuelveCompletado()
-    {
-        var inicio = new DateOnly(2026, 1, 1);
-        var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
+	[Fact]
+	public void EstadoDerivado_ElDiaSiguienteAFechaFin_DevuelveCompletado()
+	{
+		var inicio = new DateOnly(2026, 1, 1);
+		var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
 
-        Assert.Equal(EstadoContrato.COMPLETADO, contrato.EstadoDerivado(inicio.AddDays(15)));
-    }
+		Assert.Equal(EstadoContrato.COMPLETADO, contrato.EstadoDerivado(inicio.AddDays(15)));
+	}
 
-    [Fact]
-    public void EstadoDerivado_SobreContratoCancelado_DevuelveCanceladoAunqueVigenciaHayaPasado()
-    {
-        var inicio = new DateOnly(2026, 1, 1);
-        var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
-        contrato.Cancelar();
+	[Fact]
+	public void EstadoDerivado_SobreContratoCancelado_DevuelveCanceladoAunqueVigenciaHayaPasado()
+	{
+		var inicio = new DateOnly(2026, 1, 1);
+		var contrato = CrearContrato(TipoServicio.CATERING, inicio, 15);
+		contrato.Cancelar();
 
-        Assert.Equal(EstadoContrato.CANCELADO, contrato.EstadoDerivado(inicio.AddDays(100)));
-    }
+		Assert.Equal(EstadoContrato.CANCELADO, contrato.EstadoDerivado(inicio.AddDays(100)));
+	}
 
-    [Theory]
-    [InlineData(TipoServicio.CATERING, true)]
-    [InlineData(TipoServicio.EVALUACION, false)]
-    [InlineData(TipoServicio.ASESORAMIENTO, false)]
-    public void EsCatering_DistingueCorrectamente(TipoServicio tipo, bool esperado)
-    {
-        // C4: el catering dura 15 o 30 días; los demás servicios, uno.
-        var dias = tipo == TipoServicio.CATERING ? 15 : 1;
-        var contrato = CrearContrato(tipo, new DateOnly(2026, 1, 1), dias);
+	[Theory]
+	[InlineData(TipoServicio.CATERING, true)]
+	[InlineData(TipoServicio.EVALUACION, false)]
+	[InlineData(TipoServicio.ASESORAMIENTO, false)]
+	public void EsCatering_DistingueCorrectamente(TipoServicio tipo, bool esperado)
+	{
+		// C4: el catering dura 15 o 30 días; los demás servicios, uno.
+		var dias = tipo == TipoServicio.CATERING ? 15 : 1;
+		var contrato = CrearContrato(tipo, new DateOnly(2026, 1, 1), dias);
 
-        Assert.Equal(esperado, contrato.EsCatering());
-    }
+		Assert.Equal(esperado, contrato.EsCatering());
+	}
 }

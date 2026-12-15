@@ -8,43 +8,43 @@ using Microsoft.EntityFrameworkCore;
 namespace Contratos.Infrastructure.Queries;
 
 public sealed class GetServiciosHandler(ContratosDbContext dbContext)
-    : IRequestHandler<GetServiciosQuery, IReadOnlyCollection<ServicioDto>>
+	: IRequestHandler<GetServiciosQuery, IReadOnlyCollection<ServicioDto>>
 {
-    public async Task<IReadOnlyCollection<ServicioDto>> Handle(GetServiciosQuery request, CancellationToken cancellationToken)
-    {
-        var query = dbContext.ServiciosCatalogo.AsNoTracking();
+	public async Task<IReadOnlyCollection<ServicioDto>> Handle(GetServiciosQuery request, CancellationToken cancellationToken)
+	{
+		var query = dbContext.ServiciosCatalogo.AsNoTracking();
 
-        if (request.SoloActivos == true)
-            query = query.Where(s => s.Activo);
+		if (request.SoloActivos == true)
+			query = query.Where(s => s.Activo);
 
-        return await ProyectarAsync(query, cancellationToken);
-    }
+		return await ProyectarAsync(query, cancellationToken);
+	}
 
-    // Una sola proyección para la lista y para la lectura por id (A5: la escritura
-    // devuelve el servicio tal como lo devuelve su lectura).
-    internal static async Task<List<ServicioDto>> ProyectarAsync(IQueryable<ServicioCatalogo> query, CancellationToken cancellationToken)
-    {
-        // DESIGN.md §14: ".Value" sobre un id tipado con HasConversion no se
-        // traduce dentro de la expresión — se proyecta el id tipado completo y
-        // se extrae el Guid en memoria, después de materializar.
-        var proyectados = await query
-            .Select(s => new
-            {
-                s.ServicioId,
-                s.Tipo,
-                s.Nombre,
-                Monto = s.PrecioVigente.Monto,
-                Moneda = s.PrecioVigente.Moneda,
-                s.Activo,
-                s.FechaCreacion,
-                s.FechaModificacion
-            })
-            .ToListAsync(cancellationToken);
+	// Una sola proyección para la lista y para la lectura por id (A5: la escritura
+	// devuelve el servicio tal como lo devuelve su lectura).
+	internal static async Task<List<ServicioDto>> ProyectarAsync(IQueryable<ServicioCatalogo> query, CancellationToken cancellationToken)
+	{
+		// DESIGN.md §14: ".Value" sobre un id tipado con HasConversion no se
+		// traduce dentro de la expresión — se proyecta el id tipado completo y
+		// se extrae el Guid en memoria, después de materializar.
+		var proyectados = await query
+			.Select(s => new
+			{
+				s.ServicioId,
+				s.Tipo,
+				s.Nombre,
+				Monto = s.PrecioVigente.Monto,
+				Moneda = s.PrecioVigente.Moneda,
+				s.Activo,
+				s.FechaCreacion,
+				s.FechaModificacion
+			})
+			.ToListAsync(cancellationToken);
 
-        return proyectados
-            .Select(s => new ServicioDto(
-                s.ServicioId.Value, s.Tipo, s.Nombre, s.Monto, s.Moneda, s.Activo,
-                ZonaNegocio.EnZona(s.FechaCreacion), ZonaNegocio.EnZona(s.FechaModificacion)))
-            .ToList();
-    }
+		return proyectados
+			.Select(s => new ServicioDto(
+				s.ServicioId.Value, s.Tipo, s.Nombre, s.Monto, s.Moneda, s.Activo,
+				ZonaNegocio.EnZona(s.FechaCreacion), ZonaNegocio.EnZona(s.FechaModificacion)))
+			.ToList();
+	}
 }

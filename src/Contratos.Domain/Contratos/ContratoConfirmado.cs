@@ -5,7 +5,7 @@ namespace Contratos.Domain.Contratos;
 
 // Fin de la saga de catering. La factura viaja en su propio FacturaEmitida.
 public sealed record ContratoConfirmado(
-    ContratoId ContratoId,
-    PacienteId PacienteId,
-    TipoServicio TipoServicio,
-    FacturaId FacturaId) : DomainEvent;
+	ContratoId ContratoId,
+	PacienteId PacienteId,
+	TipoServicio TipoServicio,
+	FacturaId FacturaId) : DomainEvent;

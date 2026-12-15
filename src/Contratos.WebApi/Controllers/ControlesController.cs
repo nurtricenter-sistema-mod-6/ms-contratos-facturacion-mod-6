@@ -11,12 +11,12 @@ namespace Contratos.WebApi.Controllers;
 [Route("api/controles")]
 public sealed class ControlesController(ISender sender) : ControllerBase
 {
-    // Sin cuerpo: el importe ya está calculado en la factura del control (§10.1).
-    // A5: responde 200 con el control pagado.
-    [HttpPost("{id}/pago")]
-    public async Task<IActionResult> RegistrarPago(Guid id, CancellationToken ct)
-    {
-        await sender.Send(new RegistrarPagoControlCommand(id), ct);
-        return Ok(await sender.Send(new GetControlByIdQuery(id), ct));
-    }
+	// Sin cuerpo: el importe ya está calculado en la factura del control (§10.1).
+	// A5: responde 200 con el control pagado.
+	[HttpPost("{id}/pago")]
+	public async Task<IActionResult> RegistrarPago(Guid id, CancellationToken ct)
+	{
+		await sender.Send(new RegistrarPagoControlCommand(id), ct);
+		return Ok(await sender.Send(new GetControlByIdQuery(id), ct));
+	}
 }

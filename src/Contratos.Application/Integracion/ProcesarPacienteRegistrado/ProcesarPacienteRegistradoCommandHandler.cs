@@ -10,19 +10,19 @@ namespace Contratos.Application.Integracion.ProcesarPacienteRegistrado;
 // que este evento aporta; TienePlanActivo/PlanFechaInicio/PlanDuracionDias
 // quedan intactos si ya los trajo PlanAlimenticioAsignado.
 public sealed class ProcesarPacienteRegistradoCommandHandler(
-    IPacienteConocidoStore pacienteConocidoStore) : IRequestHandler<ProcesarPacienteRegistradoCommand>
+	IPacienteConocidoStore pacienteConocidoStore) : IRequestHandler<ProcesarPacienteRegistradoCommand>
 {
-    public async Task Handle(ProcesarPacienteRegistradoCommand request, CancellationToken cancellationToken)
-    {
-        var pacienteId = PacienteId.From(request.PacienteId);
+	public async Task Handle(ProcesarPacienteRegistradoCommand request, CancellationToken cancellationToken)
+	{
+		var pacienteId = PacienteId.From(request.PacienteId);
 
-        var paciente = await pacienteConocidoStore.GetByIdAsync(pacienteId)
-            ?? new PacienteConocido { PacienteId = pacienteId };
+		var paciente = await pacienteConocidoStore.GetByIdAsync(pacienteId)
+			?? new PacienteConocido { PacienteId = pacienteId };
 
-        paciente.Nombre = request.Nombre;
-        paciente.NroIdentificacion = request.NroIdentificacion;
+		paciente.Nombre = request.Nombre;
+		paciente.NroIdentificacion = request.NroIdentificacion;
 
-        await pacienteConocidoStore.UpsertAsync(paciente);
-        await pacienteConocidoStore.SaveChangesAsync();
-    }
+		await pacienteConocidoStore.UpsertAsync(paciente);
+		await pacienteConocidoStore.SaveChangesAsync();
+	}
 }

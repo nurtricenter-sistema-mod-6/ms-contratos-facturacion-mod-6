@@ -4,6 +4,6 @@ using Joseco.DDD.Core.Abstractions;
 namespace Contratos.Domain.Catalogo;
 
 public sealed record PrecioActualizado(
-    ServicioCatalogoId ServicioId,
-    Money PrecioAnterior,
-    Money PrecioNuevo) : DomainEvent;
+	ServicioCatalogoId ServicioId,
+	Money PrecioAnterior,
+	Money PrecioNuevo) : DomainEvent;

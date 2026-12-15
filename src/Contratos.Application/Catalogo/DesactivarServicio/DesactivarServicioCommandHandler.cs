@@ -8,16 +8,16 @@ namespace Contratos.Application.Catalogo.DesactivarServicio;
 
 // Desactivar() no valida el estado previo (§10.1: idempotente).
 public sealed class DesactivarServicioCommandHandler(
-    IServicioCatalogoRepository servicioCatalogoRepository,
-    IUnitOfWork unitOfWork) : IRequestHandler<DesactivarServicioCommand>
+	IServicioCatalogoRepository servicioCatalogoRepository,
+	IUnitOfWork unitOfWork) : IRequestHandler<DesactivarServicioCommand>
 {
-    public async Task Handle(DesactivarServicioCommand request, CancellationToken cancellationToken)
-    {
-        var servicio = await servicioCatalogoRepository.GetByIdAsync(request.ServicioId)
-            ?? throw new DomainException(CatalogoErrors.ServicioNoEncontrado());
+	public async Task Handle(DesactivarServicioCommand request, CancellationToken cancellationToken)
+	{
+		var servicio = await servicioCatalogoRepository.GetByIdAsync(request.ServicioId)
+			?? throw new DomainException(CatalogoErrors.ServicioNoEncontrado());
 
-        servicio.Desactivar();
+		servicio.Desactivar();
 
-        await unitOfWork.CommitAsync(cancellationToken);
-    }
+		await unitOfWork.CommitAsync(cancellationToken);
+	}
 }

@@ -9,16 +9,16 @@ namespace Contratos.Application.Tests.EventosJson;
 // para probar el contrato tal como viaja realmente.
 internal static class JsonTestOptions
 {
-    public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
-    {
-        Converters = { new JsonStringEnumConverter() },
-    };
+	public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+	{
+		Converters = { new JsonStringEnumConverter() },
+	};
 
-    // Python producers publish snake_case (M7). Reads the inbound contract in its original style;
-    // JsonEntrante (internal) accepts both styles, covered by Integracion/EstiloDeNombresM7Tests.
-    public static readonly JsonSerializerOptions SnakeCase = new(JsonSerializerDefaults.Web)
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
-        Converters = { new JsonStringEnumConverter() },
-    };
+	// Python producers publish snake_case (M7). Reads the inbound contract in its original style;
+	// JsonEntrante (internal) accepts both styles, covered by Integracion/EstiloDeNombresM7Tests.
+	public static readonly JsonSerializerOptions SnakeCase = new(JsonSerializerDefaults.Web)
+	{
+		PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+		Converters = { new JsonStringEnumConverter() },
+	};
 }

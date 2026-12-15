@@ -6,7 +6,7 @@ namespace Contratos.Application.Integracion.ProcesarEvaluacionRegistrada;
 // es vocabulario de BC1 que BC3 no modela a propósito. La comparación contra
 // "CONTROL" se hace sin distinguir mayúsculas, dentro del handler.
 public sealed record ProcesarEvaluacionRegistradaCommand(
-    Guid PacienteId,
-    Guid EvaluacionId,
-    DateOnly Fecha,
-    string Tipo) : IRequest;
+	Guid PacienteId,
+	Guid EvaluacionId,
+	DateOnly Fecha,
+	string Tipo) : IRequest;

@@ -10,25 +10,25 @@ namespace Contratos.Infrastructure.Persistence;
 // no le aporta nada (DESIGN.md §9.4 y §14.5).
 public sealed class PacienteConocidoStore(ContratosDbContext dbContext) : IPacienteConocidoStore
 {
-    public async Task<PacienteConocido?> GetByIdAsync(PacienteId pacienteId)
-    {
-        return await dbContext.PacientesConocidos
-            .FirstOrDefaultAsync(p => p.PacienteId == pacienteId);
-    }
+	public async Task<PacienteConocido?> GetByIdAsync(PacienteId pacienteId)
+	{
+		return await dbContext.PacientesConocidos
+			.FirstOrDefaultAsync(p => p.PacienteId == pacienteId);
+	}
 
-    public async Task UpsertAsync(PacienteConocido paciente)
-    {
-        var existente = await dbContext.PacientesConocidos
-            .FirstOrDefaultAsync(p => p.PacienteId == paciente.PacienteId);
+	public async Task UpsertAsync(PacienteConocido paciente)
+	{
+		var existente = await dbContext.PacientesConocidos
+			.FirstOrDefaultAsync(p => p.PacienteId == paciente.PacienteId);
 
-        if (existente is null)
-        {
-            await dbContext.PacientesConocidos.AddAsync(paciente);
-            return;
-        }
+		if (existente is null)
+		{
+			await dbContext.PacientesConocidos.AddAsync(paciente);
+			return;
+		}
 
-        dbContext.Entry(existente).CurrentValues.SetValues(paciente);
-    }
+		dbContext.Entry(existente).CurrentValues.SetValues(paciente);
+	}
 
-    public async Task SaveChangesAsync() => await dbContext.SaveChangesAsync();
+	public async Task SaveChangesAsync() => await dbContext.SaveChangesAsync();
 }
