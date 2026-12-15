@@ -36,6 +36,7 @@ dotnet ef migrations add <Nombre> --project src/Contratos.Infrastructure --start
 docker compose up -d --build                  # contratos_db y contratos_api; necesita la red nurtricenter_net
 npm install                                   # una vez por clon: instala los git hooks (Husky)
 dotnet format Contratos.slnx                  # aplica el .editorconfig (tabs, LF)
+dotnet test --settings coverage.runsettings --collect:"XPlat Code Coverage" --results-directory TestResults   # cobertura (Domain + Application)
 ```
 
 - **Formato:** tabs y LF (`.editorconfig` y `.gitattributes`). `IDE0055` es error y `EnforceCodeStyleInBuild`
@@ -43,6 +44,8 @@ dotnet format Contratos.slnx                  # aplica el .editorconfig (tabs, L
 - **Git hooks (`.husky/`):** `pre-commit` formatea los `.cs` del stage (lint-staged) y corre los tests de
   unit y de contrato (todo menos `Contratos.IntegrationTests`); `commit-msg` valida Conventional Commits
   (commitlint); `pre-push` compila en Release y repite esos tests. No se saltan con `--no-verify`.
+- **CI (`.github/workflows/ci.yml`):** en push a `main`, `develop` y `feature/**` y en PR: formato, build Release,
+  tests (también integración) con cobertura y SonarCloud (Quality Gate obligatorio si existe el secreto `SONAR_TOKEN`).
 
 La infraestructura común (Consul, RabbitMQ y gateway, red `nurtricenter_net`) la levanta el repositorio del
 API Gateway. Las migraciones se aplican al arrancar en Development, o con `Database:MigrarAlArrancar`.

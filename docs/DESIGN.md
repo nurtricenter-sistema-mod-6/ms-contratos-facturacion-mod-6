@@ -1408,6 +1408,8 @@ Es la defensa automática contra que un contrato se rompa de un lado sin que el 
 
 El rasgo `Capa=Unit` solo lo llevan algunas clases: `ContratoSagaTests` en Domain; `ZonaNegocioTests`, `EstiloDeNombresM7Tests`, `ManejadoresIdObligatorioTests` y las de `Saga/` y `Tareas/` en Application; `MiddlewareDeErroresTests` y `ContextoDeCorrelacionTests` (que no usan la base) en Integración. Por eso `dotnet test --filter Capa=Unit` **no** ejecuta todo Domain y Application, que se corren por proyecto. `MantenedorDeRegistroTests` lleva `Capa=Integracion` (como el resto de Integración), aunque no necesita Docker. Cobertura exigida (K4): un test por invariante, uno de contrato por evento, y el Outbox y el Inbox con al menos un test de integración (F4 el Inbox; F10 la escritura del Outbox con el publicador real; F11 el relay).
 
+Cobertura medida (Módulo 6): `coverage.runsettings` emite `cobertura` (reporte HTML con reportgenerator) y `opencover` (el único que SonarCloud lee para C#), y la limita a `[Contratos.Domain]*` y `[Contratos.Application]*`, donde viven las invariantes. Infrastructure y WebApi se validan con los flujos de integración, pero quedan fuera del porcentaje (`sonar.coverage.exclusions`). Los git hooks corren todo menos `Contratos.IntegrationTests` (filtro `FullyQualifiedName!~Contratos.IntegrationTests`, no `Capa=Unit`, por lo dicho arriba); el CI (`.github/workflows/ci.yml`) corre además la integración con Docker y envía la cobertura a SonarCloud.
+
 | Qué no se prueba | Riesgo aceptado |
 |---|---|
 | **Concurrencia real sobre C3** | Dos contrataciones simultáneas de catering para el mismo paciente. El índice único filtrado es la defensa; ningún test lanza dos transacciones a la vez |

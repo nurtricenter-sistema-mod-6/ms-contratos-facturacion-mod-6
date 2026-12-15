@@ -260,6 +260,35 @@ flujos F4–F12) está en [DESIGN §15](docs/DESIGN.md#15-plan-de-pruebas) y [§
   | `commit-msg` | commitlint (Conventional Commits) | el mensaje no es `tipo(alcance): resumen` |
   | `pre-push` | `dotnet build -c Release` y los mismos tests | no compila o un test falla |
 
+### CI y SonarCloud
+
+`.github/workflows/ci.yml` corre en cada push a `main`, `develop` y `feature/**` y en cada PR hacia `main` o `develop`:
+
+1. `dotnet format --verify-no-changes` (el CI también exige los tabs).
+2. `dotnet build -c Release`.
+3. Tests de Domain y Application (unit y de contrato) y de integración (Testcontainers con el Docker del runner), con
+   cobertura de `Contratos.Domain` y `Contratos.Application` (`coverage.runsettings`, formatos cobertura y opencover).
+4. Análisis de SonarCloud con la cobertura; si el Quality Gate falla, el CI queda en rojo.
+5. Reporte HTML de cobertura como artefacto (`reporte-cobertura`) y resumen en la página de la corrida.
+
+Configuración en GitHub (*Settings → Secrets and variables → Actions*); sin `SONAR_TOKEN` el CI corre igual y salta Sonar:
+
+| Tipo | Nombre | Valor |
+|---|---|---|
+| Secret | `SONAR_TOKEN` | Token de SonarCloud (*My Account → Security*) |
+| Variable | `SONAR_ORGANIZATION` | `nurtricenter-sistema-mod-6` |
+| Variable | `SONAR_PROJECT_KEY` | `nurtricenter-sistema-mod-6_ms-contratos-facturacion-mod-6` |
+
+En SonarCloud, el *Automatic Analysis* del proyecto debe estar apagado (*Administration → Analysis Method*).
+Cobertura en local:
+
+```bash
+dotnet tool restore
+dotnet test --filter "FullyQualifiedName!~Contratos.IntegrationTests" --settings coverage.runsettings \
+  --collect:"XPlat Code Coverage" --results-directory TestResults
+dotnet tool run reportgenerator -reports:"TestResults/**/coverage.cobertura.xml" -targetdir:TestResults/reporte
+```
+
 ### Demo
 
 La demo de extremo a extremo vive en el repositorio del API Gateway, no en este servicio: la colección
